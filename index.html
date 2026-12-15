@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
     <meta name="theme-color" content="#f6f5ef" />
-    <title>坦克行動模擬器 · V40</title>
+    <title>坦克行動模擬器 · V41</title>
     <style>
 * {
   box-sizing: border-box;
@@ -1820,7 +1820,100 @@ td {
   .center { min-width: min(94vw, 300px); }
 }
 
+/* Keep the export next to Save, even in the narrow editor sidebar. */
+#edit-panel .heading { gap: 4px; }
+#edit-panel .heading h2 { gap: 5px; font-size: 16px; white-space: nowrap; }
+#edit-panel .heading .row { gap: 2px; }
+#edit-panel .heading button { padding-inline: 3px; gap: 3px; }
+#edit-panel .heading #gif { background: #e9f5ee; border-color: #badccb; padding-inline: 6px; }
+#edit-panel .heading #gif:hover { background: #d4f1e0; }
+#edit-panel { container-type: inline-size; }
+@container (max-width: 288px) {
+  #edit-panel .heading :is(#classes,#save) .icon { display:none; }
+}
+@container (max-width: 233px) {
+  #edit-panel .heading h2 .icon { display:none; }
+}
+#box:has(.gif-layout) { width: min(634px, 95vw); max-height: 95svh; }
+.gif-layout {
+  display: grid;
+  grid-template-columns: minmax(195px, 44%) minmax(0, 1fr);
+  gap: 20px;
+  align-items: center;
+}
+.gif-screen {
+  width: 100%;
+  aspect-ratio: 476/816;
+  align-self: start;
+  border-radius: 14px;
+  background: #143e37;
+  color: white;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+}
+#gif-image { display: block; width: 100%; }
+#gif-wait { text-align: center; font-size: 14px; }
+#gif-progress { display: block; width: 120px; margin: 8px auto 0; accent-color: #72efbb; }
+.gif-controls { display: grid; gap: 10px; font-size: 14px; min-width: 0; }
+.gif-controls select {
+  font: inherit;
+  width: 100%;
+  color: var(--ink);
+  border: 1px solid #bdcdc2;
+  border-radius: 8px;
+  background: white;
+  padding: 6px 3px;
+}
+.gif-team {
+  display: grid;
+  grid-template-columns: auto minmax(0,1fr) auto;
+  align-items: center;
+  gap: 9px;
+  min-height: 41px;
+}
+.gif-team span { font-size: 13px; }
+.gif-team span:last-child { font-weight: 700; }
+.gif-controls .red { color: #b53240; }
+.gif-controls .blue { color: #2159ad; }
+#gif-order:empty { display:none; }
+#gif-order { border-top: 1px solid var(--line); padding-top: 10px; }
+#gif-order ol { padding: 0; margin: 4px 0 0; max-height: 142px; overflow-y: auto; }
+#gif-order li { display: grid; grid-template-columns: 42px 1fr auto; padding: 4px 0; font-size: 14px; }
+#gif-order li span:last-child { font-variant-numeric: tabular-nums; font-weight: 600; }
+#gif-download {
+  border-radius: 10px;
+  padding: 10px 16px;
+  background: var(--green);
+  color: white;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  font-weight: 800;
+  font-size: 16px;
+  text-decoration: none;
+  min-height: 46px;
+}
+#gif-download:hover { background: #105746; }
+#gif-download[aria-disabled] { opacity: .5; pointer-events:none; }
+#gif-info { margin-top: 5px; min-height: 18px; font-size: 12px; color: #50665d; text-align:center; }
+@media (max-width: 560px) {
+  #box:has(.gif-layout) { padding: 13px; }
+  .gif-layout { grid-template-columns: minmax(0,1fr); gap: 9px; }
+  .gif-screen { width: min(100%, clamp(140px,24svh,245px)); justify-self: center; }
+  .gif-controls { gap: 5px; }
+  .gif-controls select { font-size: 16px; }
+  .gif-team { min-height: 37px; }
+  .gif-result { grid-row: 1; }
+  #gif-order ol { max-height: none; }
+}
+
 </style>
+    
+    
+    
+    
     
     
     
@@ -1834,7 +1927,7 @@ td {
         <div class="brand row">
           <span id="logo"></span>
           <h1>坦克行動模擬器</h1>
-          <span class="version">V40</span>
+          <span class="version">V41</span>
         </div>
         <nav class="row">
           <button id="load" data-icon="folder" title="我的陣型" aria-label="我的陣型">我的陣型</button>
@@ -1851,6 +1944,7 @@ td {
             <div class="row">
               <button id="classes" class="link" data-icon="book">角色圖</button>
               <button id="save" class="link" data-icon="save">儲存</button>
+              <button id="gif" class="link" data-icon="play" title="預覽及下載雙方施法 GIF" aria-haspopup="dialog">GIF 圖</button>
             </div>
           </div>
           <div class="tools" id="tools">
@@ -2447,6 +2541,7 @@ td {
     share: 'M10 8l4-4a4.25 4.25 0 0 1 6 6l-4 4 M14 16l-4 4a4.25 4.25 0 0 1-6-6l4-4 M8.5 15.5l7-7',
     help: 'M22 12A10 10 0 1 1 2 12a10 10 0 1 1 20 0 M9 9a3 3 0 1 1 4.8 2.4c-1 .6-1.8 1.1-1.8 2.6 M12 17h.01',
     grid: 'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z',
+    download: 'M12 3v12 M6 9l6 6 6-6 M4 15v5h16v-5',
     save: 'M3 4q0-1 1-1h13l4 4v13q0 1-1 1H4q-1 0-1-1z M8 3v6h8V3 M7 21v-8h10v8',
     move: 'M12 2v20 M2 12h20 M9 5l3-3 3 3 M9 19l3 3 3-3 M5 9l-3 3 3 3 M19 9l3 3-3 3',
     erase: 'M4 16q-2-2 0-4l9-9q1-1 2 0l6 6q1 1 0 2l-9 9H8z M8 8l8 8 M11 20h10',
@@ -2624,7 +2719,7 @@ td {
     <path stroke="#784377" stroke-width="1.4" stroke-linecap="round" fill="none" d="M18.5 23.5q1.5 2 3 0"/>
     <path fill="#fff" d="M27 2l1 3 3 1-3 1-1 3-1-3-3-1 3-1Z"/>
   </svg>`;
-  window.TankArt = { icon, emblem, piece, landscape, rainbow, roles, spriteFiles, spriteDefs, figure };
+  window.TankArt = { icon, emblem, piece, landscape, rainbow, roles, spriteFiles, spriteDefs, figure, windMark };
 })();
 
 </script>
@@ -2716,6 +2811,691 @@ td {
 
   if (typeof module !== 'undefined') module.exports = { describeCast };
   else window.TankEffects = { describeCast, play };
+})();
+
+</script>
+<script>
+// Offline GIF89a writer for opaque canvas frames. Unchanged pixels in each
+// cropped update are transparent, so the board need not be encoded every time.
+(() => {
+  'use strict';
+
+  function create(width, height) {
+    const word = v => Number.isInteger(v) && v >= 0 && v <= 65535;
+    if (!word(width) || !word(height) || !width || !height) throw new RangeError('Invalid GIF size');
+    const pixels = width * height;
+    const previous = new Uint32Array(pixels);
+    const changed = new Uint32Array(pixels);
+    const indices = new Uint8Array(pixels);
+    const palette = new Uint32Array(256);
+    const dictionary = new Uint32Array(16384);
+    const chunks = [];
+    let page = new Uint8Array(16384), used = 0, frames = 0, closed = false;
+    function put(v) {
+      if (used === page.length) {
+        chunks.push(page);
+        page = new Uint8Array(page.length);
+        used = 0;
+      }
+      page[used++] = v;
+    }
+    function short(v) { put(v); put(v >>> 8); }
+    function ascii(s) { for (let i = 0; i < s.length; i++) put(s.charCodeAt(i)); }
+
+    // Sub-blocks hold a single continuous little-endian LZW bit stream.
+    const block = new Uint8Array(255);
+    function compress(start, w, h, minimum) {
+      let count = 0, bits = 0, pending = 0;
+      function flush() {
+        put(count);
+        for (let i = 0; i < count; i++) put(block[i]);
+        count = 0;
+      }
+      const clear = 1 << minimum;
+      let size = minimum + 1, next = clear + 2;
+      function emit(code) {
+        pending |= code << bits;
+        bits += size;
+        while (bits >= 8) {
+          block[count++] = pending & 255;
+          if (count === 255) flush();
+          pending >>>= 8;
+          bits -= 8;
+        }
+        // The decoder adds the previous pair only after reading this code.
+        if (size < 12 && next === (1 << size)) size++;
+      }
+      put(minimum);
+      dictionary.fill(0);
+      emit(clear);
+      let prefix = -1;
+      for (let row = 0; row < h; row++, start += width) {
+        for (let p = start; p < start + w; p++) {
+          const value = indices[p];
+          if (prefix < 0) { prefix = value; continue; }
+          // Pack a 20-bit (prefix, literal) key and 12-bit result in one word.
+          const key = (prefix << 8) | value;
+          let slot = Math.imul(key, 0x9e3779b1) >>> 18;
+          while (dictionary[slot] && (dictionary[slot] >>> 12) !== key) slot = (slot + 1) & 16383;
+          if (dictionary[slot]) {
+            prefix = dictionary[slot] & 4095;
+            continue;
+          }
+          emit(prefix);
+          if (next < 4096) dictionary[slot] = (key << 12) | next++;
+          else {
+            emit(clear);
+            dictionary.fill(0);
+            size = minimum + 1;
+            next = clear + 2;
+          }
+          prefix = value;
+        }
+      }
+      emit(prefix);
+      emit(clear + 1);
+      if (bits) block[count++] = pending;
+      if (count) flush();
+      put(0);
+    }
+
+    const sums = Array.from({ length: 3 }, () => new Uint32Array(32768));
+    const freq = new Uint32Array(32768);
+    const lookup = new Uint8Array(32768);
+    const bin = rgb => ((rgb >>> 9) & 0x7c00) | ((rgb >>> 6) & 0x3e0) | ((rgb >>> 3) & 31);
+    function mapColors(length, offset) {
+      // Small updates (labels, markers, etc.) can often retain every exact RGB.
+      const exact = new Map();
+      for (let n = 0; n < length; n++) {
+        const p = changed[n], rgb = previous[p];
+        if (!exact.has(rgb)) {
+          const id = offset + exact.size;
+          if (id === 256) break;
+          palette[id] = rgb;
+          exact.set(rgb, id);
+        }
+        indices[p] = exact.get(rgb);
+        if (n === length - 1) return offset + exact.size;
+      }
+
+      // Split the widest populated regions of a 5-bit/channel histogram. A
+      // sublinear population weight preserves small, vivid team and skill marks.
+      const colors = [];
+      freq.fill(0);
+      for (const plane of sums) plane.fill(0);
+      for (let n = 0; n < length; n++) {
+        const rgb = previous[changed[n]], i = bin(rgb);
+        if (!freq[i]++) colors.push(i);
+        sums[0][i] += rgb >>> 16;
+        sums[1][i] += (rgb >>> 8) & 255;
+        sums[2][i] += rgb & 255;
+      }
+      function box(ids) {
+        let total = 0;
+        for (const id of ids) total += freq[id];
+        let span = 0, shift = 0, mid = 0;
+        for (const channel of [10, 5, 0]) {
+          let lo = 31, hi = 0;
+          for (const id of ids) {
+            const v = (id >>> channel) & 31;
+            if (v < lo) lo = v;
+            if (v > hi) hi = v;
+          }
+          const range = (hi - lo) * (channel === 5 ? 1.2 : 1);
+          if (range > span) { span = range; shift = channel; mid = (lo + hi) >> 1; }
+        }
+        return { ids, total, shift, mid, score: span * span * Math.sqrt(total) };
+      }
+      const boxes = [box(colors)];
+      while (boxes.length + offset < 256) {
+        let k = 0;
+        for (let j = 1; j < boxes.length; j++) if (boxes[j].score > boxes[k].score) k = j;
+        const { ids, shift, mid, score } = boxes[k];
+        if (!score) break;
+        const a = [], b = [];
+        for (const id of ids) (((id >>> shift) & 31) <= mid ? a : b).push(id);
+        boxes[k] = box(a);
+        boxes.push(box(b));
+      }
+      for (let j = 0; j < boxes.length; j++) {
+        const { ids, total } = boxes[j];
+        let rgb = 0;
+        for (const plane of sums) {
+          let sum = 0;
+          for (const id of ids) sum += plane[id];
+          rgb = (rgb << 8) | Math.round(sum / total);
+        }
+        palette[j + offset] = rgb;
+        for (const id of ids) lookup[id] = j + offset;
+      }
+      for (let n = 0; n < length; n++) {
+        const p = changed[n];
+        indices[p] = lookup[bin(previous[p])];
+      }
+      return boxes.length + offset;
+    }
+    function table(depth) {
+      for (let i = 0; i < (1 << depth); i++) {
+        const rgb = palette[i];
+        put(rgb >>> 16); put(rgb >>> 8); put(rgb);
+      }
+    }
+    function add(rgba, delayCs) {
+      if (closed) throw new Error('GIF already finished');
+      if (!word(delayCs)) throw new RangeError('Invalid GIF delay');
+      if (!ArrayBuffer.isView(rgba) || rgba.BYTES_PER_ELEMENT !== 1 || rgba.length !== pixels * 4)
+        throw new TypeError('Expected one RGBA canvas frame');
+      let x0 = width, y0 = height, x1 = 0, y1 = 0, length = 0;
+      indices.fill(0);
+      for (let y = 0, p = 0; y < height; y++) {
+        for (let x = 0; x < width; x++, p++) {
+          const i = p * 4;
+          const rgb = (rgba[i] << 16) | (rgba[i + 1] << 8) | rgba[i + 2];
+          if (frames && previous[p] === rgb) continue;
+          previous[p] = rgb;
+          changed[length++] = p;
+          if (x < x0) x0 = x;
+          if (y < y0) y0 = y;
+          if (x > x1) x1 = x;
+          if (y > y1) y1 = y;
+        }
+      }
+      // An identical frame becomes a transparent 1x1 hold with its own delay.
+      if (!length) x0 = y0 = 0;
+      const w = x1 - x0 + 1, h = y1 - y0 + 1;
+      const transparent = length < w * h ? 1 : 0;
+      const count = length ? mapColors(length, transparent) : 1;
+      const depth = Math.max(1, Math.ceil(Math.log2(count)));
+      if (!frames) {
+        ascii('GIF89a'); short(width); short(height);
+        put(0xf0 | (depth - 1)); put(0); put(0);
+        table(depth);
+        put(0x21); put(0xff); put(11); ascii('NETSCAPE2.0');
+        put(3); put(1); short(0); put(0);
+      }
+      put(0x21); put(0xf9); put(4); put(4 | transparent);
+      short(delayCs); put(0); put(0);
+      put(0x2c); short(x0); short(y0); short(w); short(h);
+      put(frames ? 0x80 | (depth - 1) : 0);
+      if (frames) table(depth);
+      compress(y0 * width + x0, w, h, Math.max(2, depth));
+      frames++;
+    }
+    function finish() {
+      if (!frames || closed) throw new Error('GIF needs an unfinished frame sequence');
+      closed = true;
+      put(0x3b);
+      const result = new Uint8Array(chunks.length * page.length + used);
+      for (let i = 0; i < chunks.length; i++) result.set(chunks[i], i * page.length);
+      result.set(page.subarray(0, used), result.length - used);
+      chunks.length = 0;
+      return result;
+    }
+    return { add, finish };
+  }
+
+  if (typeof window !== 'undefined') window.TankGifEncoder = { create };
+  if (typeof module !== 'undefined') module.exports = { create };
+})();
+
+</script>
+<script>
+// Resolve a fresh formation once. The GIF renderer only paints the resulting snapshots.
+(() => {
+  'use strict';
+  const node = typeof module !== 'undefined' && module.exports;
+  const A = node ? require('./engine.js') : window.TankAI;
+  const forms = node ? require('./formations.js') : window.TankForms;
+  const effects = node ? require('./effects.js') : window.TankEffects;
+
+  function plan(game, { opening = false, wind = {} } = {}) {
+    const source = opening ? game.start : game.state;
+    const first = opening ? game.startTeam : game.team;
+    const order = first === 'red' ? ['red', 'blue'] : ['blue', 'red'];
+    // Use exactly the same reset of turn counters, buffs and pet charges as a saved formation.
+    const copy = forms.decode(forms.encode({ state: source, team: first,
+      rules: game.rules ?? A.defaultStrategies(), classic: game.classic }));
+    if (!copy) throw new Error('無法讀取陣型，請檢查角色與策略。');
+    let { state, classic } = copy;
+    for (const team of order) {
+      const index = wind[team];
+      if (!Number.isInteger(index) || state.grid[index]?.type !== team ||
+          state.grid[index].tankId || source.grid[index].isMinion ||
+          state.grid.some(u => u.type === team && u.windCaster)) continue;
+      state = A.edit(state, index, 'wind');
+      classic = false;
+    }
+    const initial = state;
+    const events = [];
+    function record(kind, result) {
+      const { team, from, tankId = null, best, status } = result;
+      const after = status === 'noEnemy' ? state : result.state;
+      events.push({ kind, team, from, tankId, best, status, before: state, after,
+        cast: effects.describeCast(result) });
+      state = after;
+    }
+
+    // A manual preview belongs only to a pending caster on the board being exported.
+    const pending = A.pendingWind(source);
+    const focus = game.focus === undefined ? pending.find(i => source.grid[i].type === first) : game.focus;
+    const manual = source === game.state && pending.includes(focus) && source.grid[focus].type === first;
+    // Earlier casts never displace an unplayed caster. Resolve each site on the updated board.
+    const waiting = A.pendingWind(initial);
+    for (const team of order) {
+      const casters = waiting.filter(i => initial.grid[i].type === team);
+      if (manual && team === first) casters.unshift(...casters.splice(casters.indexOf(focus), 1));
+      for (const i of casters) {
+        const result = A.windAct(state, i, manual && i === focus ? game.site : null);
+        record('wind', result.status === 'invalidSite' ? A.windAct(state, i) : result);
+      }
+    }
+
+    const counts = order.map(team => initial.grid.filter(u => u.type === team && u.tankId).length);
+    for (let id = 1; id <= Math.max(...counts); id++) {
+      for (const [side, team] of order.entries()) {
+        if (id > counts[side]) continue;
+        // A team with no enemies never advances its counter. Still report each tank once.
+        const turn = state.turn[team] === id ? state : { ...state, turn: { ...state.turn, [team]: id } };
+        record('taunt', A.act(turn, team, copy.rules, classic));
+      }
+    }
+    return { initial, first, events, final: state, classic };
+  }
+
+  if (node) module.exports = { plan };
+  else window.TankGifPlan = { plan };
+})();
+
+</script>
+<script>
+// Fixed-time canvas replay. Only the planner chooses movement and hit targets.
+(() => {
+  'use strict';
+  const { TankArt: art, TankAI: ai } = window;
+  const W = 476, H = 816, TOP = 66, TILE = 70, X = 63, Y = TOP + 35;
+  const TAU = Math.PI * 2;
+  const xy = i => [X + (i % 5 + .5) * TILE, Y + (Math.floor(i / 5) + .5) * TILE];
+  const coord = i => 'ABCDE'[i % 5] + (1 + Math.floor(i / 5));
+  const teamName = team => team === 'red' ? '紅隊' : '藍隊';
+  const color = team => team === 'red' ? '#bd3341' : '#2159b8';
+  const clamp = n => Math.max(0, Math.min(n, 1));
+  const smooth = t => t * t * (3 - 2 * t);
+  const canvas = () => Object.assign(document.createElement('canvas'), { width: W, height: H });
+
+  function text(c, str, x, y, size, fill, align = 'center', outline = '') {
+    c.font = 'bold ' + size + 'px "Microsoft JhengHei", "PingFang TC", "Noto Sans TC", sans-serif';
+    c.textAlign = align;
+    c.textBaseline = 'middle';
+    if (outline) {
+      c.lineWidth = 3;
+      c.lineJoin = 'round';
+      c.strokeStyle = outline;
+      c.strokeText(str, x, y);
+    }
+    c.fillStyle = fill;
+    c.fillText(str, x, y);
+  }
+  function pill(c, str, x, y, width, height, fill, fontSize, stroke = '#fff9de') {
+    c.beginPath();
+    c.roundRect(x - width/2, y - height/2, width, height, Math.min(9, height/3));
+    c.fillStyle = fill;
+    c.fill();
+    c.lineWidth = 1.6;
+    c.strokeStyle = stroke;
+    c.stroke();
+    text(c, str, x, y + .5, fontSize, 'white');
+  }
+  function image(src) {
+    const img = new Image();
+    img.src = src;
+    return img.decode().then(() => img);
+  }
+  const svg = body => image('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(body));
+  async function artwork() {
+    const land = art.landscape().replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" ')
+      .replace('width="100%" height="100%"', 'width="680" height="1000"');
+    const wind = '<svg xmlns="http://www.w3.org/2000/svg" width="160" height="160" viewBox="0 0 100 100">' + art.windMark + '</svg>';
+    const [map, mark, ...sprites] = await Promise.all([svg(land), svg(wind),
+      ...['warlock','sage','fighter','knight'].map(key => image(art.spriteFiles[key]))]);
+    const base = canvas(), c = base.getContext('2d');
+    c.fillStyle = '#143e37';
+    c.fillRect(0, 0, W, H);
+    c.drawImage(map, 0, TOP, W, 700);
+    for (let i = 0; i < 45; i++) {
+      const [x, y] = xy(i);
+      c.fillStyle = i >= 20 && i < 25 ? '#b1ecff1a' : i % 2 ? '#fff8c349' : '#fff4bf79';
+      c.fillRect(x-35, y-35, TILE, TILE);
+      c.strokeStyle = '#425e3966';
+      c.lineWidth = 1;
+      c.strokeRect(x-34.5, y-34.5, TILE-1, TILE-1);
+      if (i < 5) text(c, 'ABCDE'[i], x, TOP + 16, 18, 'white', 'center', '#264836');
+      if (i % 5 === 0) text(c, String(i/5 + 1), X-22, y, 18, 'white', 'center', '#264836');
+    }
+    return { base, mark, sprites };
+  }
+
+  function character(c, assets, u, i, x, y, marked, lift = 0, tilt = 0) {
+    c.save();
+    c.translate(x, y);
+    c.beginPath();
+    c.ellipse(0, 24, 27, 6, 0, 0, TAU);
+    c.fillStyle = '#202c3b62';
+    c.fill();
+    const sprite = assets.sprites[u.tankId ? 3 : u.windCaster ? 2 : (u.look ?? i % 3)];
+    const h = u.tankId ? 68 : 65, w = h * sprite.naturalWidth / sprite.naturalHeight;
+    c.save();
+    c.translate(0, -lift);
+    c.rotate(tilt);
+    if (u.type === 'blue') c.scale(-1, 1);
+    c.drawImage(sprite, -w/2, 27-h, w, h);
+    if (u.windCaster) c.drawImage(assets.mark, -36, -39, 72, 72);
+    c.restore();
+    c.fillStyle = u.type === 'red' ? '#772538' : '#163b76';
+    c.fillRect(-29, 27, 58, 7);
+    c.fillStyle = u.type === 'red' ? '#ff5657' : '#4897ff';
+    c.fillRect(-28, 28, 56, 4);
+    if (u.tankId) pill(c, 'T' + u.tankId, 0, 24, 32, 19, color(u.type), 14);
+    if (!marked && u.windTurns) pill(c, '+2', -23, -23, 26, 19, '#007356', 14);
+    if (!marked && u.taunted) pill(c, '!', 25, -23, 18, 20, '#bb3620', 16);
+    if (u.rainbowPet) {
+      const ready = ai.petReady(u);
+      c.beginPath();
+      c.moveTo(16, 13); c.lineTo(25, 10); c.lineTo(35, 13); c.lineTo(34, 25);
+      c.quadraticCurveTo(33, 30, 25, 34); c.quadraticCurveTo(17, 30, 16, 25);
+      c.closePath();
+      c.fillStyle = ready ? '#7143ab' : '#576263'; c.fill();
+      c.strokeStyle = '#fff8da'; c.lineWidth = 1.5; c.stroke();
+      text(c, ready ? '1' : '0', 25, 22, 14, '#fff');
+    }
+    c.restore();
+  }
+  function range(c, center, wind, t) {
+    c.save();
+    c.fillStyle = wind ? '#42ffcc' : '#ffaf37';
+    c.strokeStyle = wind ? '#075745' : '#ad4818';
+    c.lineWidth = 2;
+    for (let i = 0; i < 45; i++) {
+      const dist = ai.distance(i, center);
+      if (dist > ai.RADIUS) continue;
+      const age = (t-.29) - .054 * dist;
+      if (age < 0) continue;
+      const [x, y] = xy(i);
+      c.globalAlpha = (.22 + .28 * (1 - clamp(age*4))) * clamp((1-t)*5);
+      c.fillRect(x-35, y-35, TILE, TILE);
+      c.globalAlpha = .87 * clamp((1-t)*5);
+      for (const [dx,dy] of [[0,-1],[1,0],[0,1],[-1,0]]) {
+        const j = i + dx + dy*5;
+        if (j >= 0 && j < 45 && i%5+dx >= 0 && i%5+dx < 5 && ai.distance(j,center) <= ai.RADIUS) continue;
+        c.beginPath();
+        c.moveTo(x+(dx+dy)*35, y+(dy-dx)*35);
+        c.lineTo(x+(dx-dy)*35, y+(dy+dx)*35);
+        c.stroke();
+      }
+    }
+    c.restore();
+  }
+  function wave(c, cast, t) {
+    const wind = cast.skill === 'wind';
+    const p = clamp((t-.24)/.58);
+    if (!p || p === 1) return;
+    c.save();
+    c.beginPath(); c.rect(0, TOP, W, 700); c.clip();
+    c.translate(...xy(cast.center));
+    const r = 18 + 188 * (1 - (1-p)**2);
+    c.globalAlpha = clamp((1-p)*1.55);
+    c.strokeStyle = wind ? '#edffbc' : '#ffea89';
+    c.lineWidth = wind ? 4 : 6;
+    c.beginPath(); c.arc(0, 0, r, 0, TAU); c.stroke();
+    c.rotate(wind ? -4*p : -.15);
+    const n = wind ? 4 : 14;
+    for (let j=0; j<n; j++) {
+      c.rotate(TAU/n);
+      c.beginPath();
+      if (wind) {
+        c.moveTo(r+5, 0);
+        c.bezierCurveTo(r*.94, -r*.6, r*.6, -r, 4, -r*.91);
+        c.bezierCurveTo(r*.63, -r*.77, r*.7, -r*.48, r+5, 0);
+      } else {
+        c.moveTo(r-12, -10); c.lineTo(r+24, 0); c.lineTo(r-12, 10); c.lineTo(r-5, 0);
+      }
+      c.closePath(); c.fillStyle = wind ? '#13cca1' : '#ff711d'; c.fill();
+      c.lineWidth = 2; c.stroke();
+      if (wind) {
+        c.beginPath();
+        c.ellipse(r+15, -r*.18, 5, 14, .52, 0, TAU);
+        c.fillStyle = '#cdff83'; c.fill();
+      }
+    }
+    c.restore();
+  }
+  function outcome(event) {
+    const {cast, status} = event;
+    if (!cast) return status === 'noEnemy' ? '沒有敵方目標，跳過' : '沒有合法落點，跳過';
+    if (cast.skill === 'wind') return cast.targets.length + ' 人加速　移動力 +2';
+    return '嘲諷 ' + cast.targets.length + ' 人' +
+      (cast.guards.length ? '　虹寵抵擋 ' + cast.guards.length + ' 人' : '');
+  }
+  function paint(c, assets, plan, index, t) {
+    const e = plan.events[index], cast = e?.cast, wind = e?.kind === 'wind';
+    const team = e ? e.team : plan.first;
+    c.drawImage(assets.base, 0, 0);
+    pill(c, teamName(team), 52, 33, 72, 36, color(team), 21);
+    text(c, !e ? '開局陣型' : wind ? '速行風舞' : 'T' + e.tankId + ' 嘲諷', 106, 33, 26, '#fff7de', 'left');
+    const route = !e ? teamName(team) + '先手' : !cast ? coord(e.from) + ' 跳過' :
+      e.from === cast.center ? coord(e.from) + ' 原地' : coord(e.from) + ' → ' + coord(cast.center);
+    text(c, route, W-21, 33, 22, '#b8f7dc', 'right');
+    const total = plan.events.length;
+    const caption = e ? outcome(e) : ['wind','taunt'].map((k,i) =>
+      ['風舞','嘲諷'][i] + ' × ' + plan.events.filter(a => a.kind === k && a.cast).length).join('　');
+    text(c, caption, 18, H-26, 20, '#fffefa', 'left');
+    text(c, (index+1) + ' / ' + total, W-19, H-26, 18, '#c5e9db', 'right');
+    c.fillStyle = '#62e5ac';
+    c.fillRect(0, H-5, W * (index + 1) / total, 5);
+
+    const settled = t >= .5;
+    const state = !e ? plan.initial : settled ? e.after : e.before;
+    const active = cast ? (settled ? cast.center : e.from) : -1;
+    if (cast) {
+      range(c, cast.center, wind, t);
+      const [x,y] = xy(e.from), [tx,ty] = xy(cast.center);
+      if (t < .32 && e.from !== cast.center) {
+        c.save();
+        c.setLineDash([7,5]);
+        c.strokeStyle = '#174837'; c.lineWidth = 3;
+        c.beginPath(); c.moveTo(x,y); c.lineTo(tx,ty); c.stroke();
+        c.restore();
+      }
+      c.strokeStyle = wind ? '#047652' : '#ac4708'; c.lineWidth = 4;
+      c.strokeRect(tx-33,ty-33,66,66);
+      c.strokeStyle = wind ? '#b7ffd5' : '#ffe565'; c.lineWidth = 2;
+      c.strokeRect(tx-30,ty-30,60,60);
+    }
+    // Use one label per target while the effect is visible, then restore status icons.
+    const markAge = i => t - .38 - ai.distance(i,cast.center)*.047;
+    const marked = i => cast && t <= .94 && markAge(i) >= 0 &&
+      (cast.targets.includes(i) || cast.guards.includes(i));
+    state.grid.forEach((u,i) => {
+      if (u.type && i !== active) character(c,assets,u,i,...xy(i),marked(i));
+    });
+    if (!cast) return;
+    const [x,y] = xy(e.from), [tx,ty] = xy(cast.center);
+    const move = smooth(clamp(t/.3)), power = Math.sin(Math.PI * clamp((t-.21)/.3));
+    const hop = e.from === cast.center ? 0 : 10 * Math.sin(Math.PI*move);
+    character(c, assets, state.grid[active], active, x+(tx-x)*move, y+(ty-y)*move-hop, marked(cast.center),
+      power * (wind ? 12 : 6), power * (wind ? -.13 : .08));
+    wave(c, cast, t);
+    function mark(i, guarded) {
+      if (!marked(i)) return;
+      const age = markAge(i);
+      const [mx,my] = xy(i);
+      const rise = 10*smooth(clamp(age/.15));
+      pill(c, guarded ? '抵擋' : wind ? '+2 步' : '嘲諷', mx, my-12-rise, 56, 25,
+        guarded ? '#643ba0' : wind ? '#006649' : '#b2320a', 17);
+    }
+    cast.targets.forEach(i=>mark(i,false));
+    cast.guards.forEach(i=>mark(i,true));
+  }
+
+  let assets;
+  async function exportGif(plan, signal, report) {
+    assets ??= artwork().catch(err => { assets = null; throw err; });
+    const artReady = await assets;
+    signal.throwIfAborted();
+    const c = canvas().getContext('2d', { willReadFrequently: true, alpha: false });
+    const encoder = window.TankGifEncoder.create(W, H);
+    const steps = plan.events.length > 12 ? 10 : 15;
+    const frames = 1 + plan.events.reduce((n, e) => n + (e.cast ? steps : 1), 0);
+    let count = 0, duration = 0, lastYield = 0;
+    async function frame(index, t, delay) {
+      signal.throwIfAborted();
+      paint(c,artReady,plan,index,t);
+      encoder.add(c.getImageData(0,0,W,H).data, delay);
+      duration += delay;
+      report(++count,frames);
+      if (performance.now() - lastYield >= 32) {
+        await new Promise(resolve => setTimeout(resolve,0));
+        lastYield = performance.now();
+      }
+    }
+    await frame(-1,0,85);
+    for (const [k,e] of plan.events.entries()) {
+      const hold = k === plan.events.length - 1 ? 94 : 28;
+      if (!e.cast) await frame(k,1,80 + hold);
+      else for (let j=0; j<steps; j++) {
+        await frame(k,j/(steps-1),120/steps + (j === steps-1 ? hold : 0));
+      }
+    }
+    signal.throwIfAborted();
+    return { blob: new Blob([encoder.finish()], { type: 'image/gif' }), duration: duration/100 };
+  }
+  window.TankGif = { exportGif, outcome };
+})();
+
+</script>
+<script>
+// Export preferences are local to the open dialog. No game or stored formation is edited.
+(() => {
+  'use strict';
+  const $ = id => document.getElementById(id);
+  const coord = i => 'ABCDE'[i % 5] + (1 + Math.floor(i / 5));
+  const names = { red: '紅隊', blue: '藍隊' };
+  function open(game, show) {
+    const played = game.log.length > 0;
+    show('陣型 GIF', '<div class="gif-layout">' +
+      '<div class="gif-screen"><img id="gif-image" alt="雙方施法動畫預覽" hidden>' +
+      '<div id="gif-wait"><b id="gif-status" role="status">準備動畫</b><progress id="gif-progress" value="0" max="1"></progress></div></div>' +
+      '<div class="gif-controls">' +
+        (played ? '<label for="gif-start">起始站位</label><select id="gif-start"><option value="now">目前站位，重新開局</option><option value="start">本局原始陣型</option></select>' : '') +
+        '<div id="gif-teams"></div><p id="gif-note" class="hint"></p>' +
+        '<div id="gif-order"></div><div class="gif-result">' +
+        '<a id="gif-download" aria-disabled="true">' + window.TankArt.icon('download') + '下載 GIF</a>' +
+        '<div id="gif-info" role="status"></div></div>' +
+      '</div></div>', true);
+    const box = $('box'), img = $('gif-image'), save = $('gif-download');
+    const start = $('gif-start'), teams = $('gif-teams');
+    const wait = $('gif-wait'), status = $('gif-status'), progress = $('gif-progress');
+    let run, url;
+    function dispose() {
+      run?.abort();
+      img.removeAttribute('src');
+      img.hidden = true;
+      save.removeAttribute('href');
+      save.setAttribute('aria-disabled','true');
+      if (url) URL.revokeObjectURL(url);
+      url = null;
+    }
+    box.addEventListener('close',dispose,{once:true});
+    const opening = () => start?.value === 'start';
+    const source = () => opening() ? game.start : game.state;
+    function options() {
+      const grid = source().grid;
+      teams.replaceChildren();
+      for (const team of ['red','blue']) {
+        const side = grid.flatMap((u,i)=>u.type===team ? [i] : []);
+        const wind = side.filter(i=>grid[i].windCaster), tanks = side.filter(i=>grid[i].tankId);
+        const choices = side.filter(i=>!grid[i].tankId && !grid[i].isMinion);
+        const preferred = choices.find(i=>grid[i].look===2) ?? choices[0];
+        const label = names[team];
+        const pick = !wind.length && choices.length;
+        const windText = pick ?
+          '<select id="gif-' + team + '" aria-label="' + label + '暫配風舞">' +
+          choices.map(i=>'<option value="' + i + '"' + (i===preferred ? ' selected' : '') + '>' +
+            coord(i) + ' 暫配風舞</option>').join('') + '<option value="">不施放風舞</option></select>' :
+          '<span>' + (wind.length ? '風舞 ' + wind.map(coord).join('、') : '未配置風舞') + '</span>';
+        const row = document.createElement('div');
+        row.className = 'gif-team';
+        row.innerHTML = '<b class="' + team + '">' + label + '</b>' + windText +
+          '<span>' + (tanks.length ? '坦克 ×' + tanks.length : '無坦克') + '</span>';
+        teams.append(row);
+      }
+      make();
+    }
+    async function make() {
+      dispose();
+      run = new AbortController();
+      const { signal } = run;
+      const wind = {};
+      for (const team of ['red','blue']) {
+        const value = $('gif-'+team)?.value;
+        if (value) wind[team] = Number(value);
+      }
+      wait.hidden = false;
+      status.textContent = '製作動畫中';
+      progress.hidden = false;
+      progress.value = 0;
+      $('gif-info').textContent = '';
+      $('gif-order').replaceChildren();
+      const extra = Object.keys(wind).length;
+      $('gif-note').textContent = extra ?
+        '暫配風舞只用於這張 GIF，可換人或選「不施放」。' + (game.classic ? '改用基本 4 步。' : '') :
+        '按陣型重新開局，不會改動棋盤或存檔。';
+      try {
+        const plan = window.TankGifPlan.plan(game,{ opening: opening(), wind });
+        const { events, initial, first } = plan;
+        const missing = ['red','blue'].find(team=>!initial.grid.some(u=>u.type===team));
+        if (missing || !events.some(e=>e.cast)) {
+          progress.hidden = true;
+          status.textContent = '請調整陣型';
+          $('gif-note').textContent = missing ? '請先放置' + names[missing] + '角色。' :
+            events.length ? '目前沒有可施放的技能，請調整角色距離或配置風舞。' : '請先設定坦克或風舞鬥士。';
+          return;
+        }
+        $('gif-order').innerHTML = '<strong>施放順序</strong><ol>' + events.map(e=>{
+          const route = !e.cast ? '跳過' : coord(e.from) + (e.from===e.cast.center ? ' 原地' : ' → ' + coord(e.cast.center));
+          return '<li><b class="' + e.team + '">' + names[e.team] + '</b><span>' +
+            (e.kind === 'wind' ? '速行風舞' : 'T' + e.tankId + ' 嘲諷') +
+            '</span><span>' + route + '</span></li>';
+        }).join('') + '</ol>';
+        const {blob,duration} = await window.TankGif.exportGif(plan,signal,(n,max)=>{
+          progress.max = max;
+          progress.value = n;
+        });
+        if (signal.aborted) return;
+        url = URL.createObjectURL(blob);
+        img.src = url;
+        await img.decode();
+        if (signal.aborted) return;
+        wait.hidden = true;
+        img.hidden = false;
+        save.href = url;
+        save.download = '坦克陣型-' + names[first] + '先手-' + events.length + '動.gif';
+        save.removeAttribute('aria-disabled');
+        const size = blob.size < 1048576 ? Math.round(blob.size/1024) + ' KB' : (blob.size/1048576).toFixed(1) + ' MB';
+        $('gif-info').textContent = duration.toFixed(1) + ' 秒　·　' + size + '　·　循環播放';
+      } catch (err) {
+        if (signal.aborted) return;
+        dispose();
+        progress.hidden = true;
+        status.textContent = '未能製作動畫';
+        $('gif-note').textContent = '請重新開啟 GIF 圖。離線使用時，請開啟打包版 HTML。';
+        console.error('GIF export failed',err);
+      }
+    }
+    if (start) start.onchange = options;
+    teams.onchange = make;
+    options();
+  }
+  window.TankGifPanel = {open};
 })();
 
 </script>
@@ -3645,6 +4425,7 @@ td {
       <p>坦克的綠圈表示前兩項啟用策略同分。預設先比嘲諷人數，再比步數。其餘策略可手動開啟。最後同分時由左至右逐行選擇，這個先後仍待驗證。舊版代碼保留固定 6 步，點「切換新版」可改用 4 步規則。</p>
       <p>每次只動一個坦克，同隊依編號輪替。執行後預覽另一隊，也可改選同隊。沿用舊模型，受嘲諷的坦克須緊鄰嘲諷者，直到另一坦克覆蓋。</p>
       <p>按住有角色的整格即可拖曳，手機以指尖所在格為準。綠框可放置，紅框代表已有角色。放回原格、移出棋盤或按 Esc 取消。也可用「移動」先選角色再點空格。</p>
+      <p>「GIF 圖」可將目前站位或原始開局匯出成動畫。預覽列出雙方的風舞及嘲諷順序。未配置風舞的隊伍可在預覽換人或取消暫配，不影響棋局。</p>
       <p>點開紀錄可查當次策略分數。編輯站位會清除本局狀態。復原可退回編輯前，最多回看 120 次操作。</p>
       <p>「回到開局」讓本局陣型重新開始，保留目前策略。「重置」還原首次開啟時的風舞示範、預設策略與顯示設定，並移除網址中的陣型碼。已儲存的陣型會保留，按「復原」可返回重置前。</p>
       <p class="hint">鍵盤可用方向鍵選格，Enter 編輯，Ctrl / ⌘ + Z 復原，Shift + Ctrl / ⌘ + Z 重做。策略序號可用上下鍵調整。</p>`,
@@ -3736,6 +4517,7 @@ td {
   $('quick-act').onclick = () => $('act').click();
   $('compare').onclick = compare;
   $('save').onclick = save;
+  $('gif').onclick = () => window.TankGifPanel.open(game, show);
   $('load').onclick = load;
   $('classes').onclick = classGallery;
   $('help').onclick = help;
