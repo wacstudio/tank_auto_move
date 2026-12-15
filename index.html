@@ -1777,15 +1777,15 @@ td {
       candidates.push({ idx, steps, allies });
       if (idx === from) result.here = allies.length;
     }
-    // Only approaching friends is confirmed. Keep the whole best-coverage set
-    // visible instead of treating the distance / row fallback as an official rule.
+    // Maximize allies, then minimize steps. Row order only makes unresolved ties reproducible.
     candidates.sort((a,b) => b.allies.length - a.allies.length || a.steps - b.steps || a.idx - b.idx);
     const automatic = candidates[0];
     const best = site == null ? automatic : candidates.find(c => c.idx === site);
     if (!best) return { ...result, status: 'invalidSite' };
-    const ties = candidates.filter(c => c.allies.length === best.allies.length);
-    return { ...result, status: 'ok', automatic, manual: site != null, best, ties: ties.map(c => c.idx),
-      fullTies: ties.filter(c => c.steps === best.steps).map(c => c.idx) };
+    const ties = candidates
+      .filter(c => c.allies.length === best.allies.length && c.steps === best.steps)
+      .map(c => c.idx);
+    return { ...result, status: 'ok', automatic, manual: site != null, best, ties, fullTies: ties };
   }
 
   function windAct(state, from, site) {
@@ -2719,6 +2719,15 @@ td {
       '<div><span>施放前 · ' + before.limit + ' 步</span><strong>' + line(before) + '</strong></div>' +
       '<div><span>施放後 · ' + after.limit + ' 步</span><strong>' + line(after) + '</strong></div></div>';
   }
+  function windReason(p) {
+    if (p.manual) return '手選落點。自動選格為 ' + coord(p.automatic.idx) + '。';
+    if (p.ties.length > 1)
+      return p.ties.length + ' 格的隊友人數和步數都相同，暫按格序選 ' + coord(p.best.idx) + '。';
+    if (!p.best.allies.length) return '沒有可加速的隊友，留在原地施放。';
+    if (!p.best.steps) return '原地已能覆蓋最多隊友，無需移動。';
+    const count = p.candidates.filter(c => c.allies.length === p.best.allies.length).length;
+    return count > 1 ? count + ' 格都能加速 ' + p.best.allies.length + ' 名隊友，' + coord(p.best.idx) + ' 所需步數最少。' : '';
+  }
   function heroUI(p) {
     const b = p.best, act = $('act');
     act.disabled = false;
@@ -2737,8 +2746,7 @@ td {
       '<div class="wind-metrics"><b>' + coord(p.from) + ' → ' + coord(b.idx) + '</b><span>' +
       b.steps + ' / ' + p.limit + ' 步</span><b>隊友 ' + p.here + ' → ' + b.allies.length + ' 人</b></div>' +
       '<p id="why">' + desc + '，' + (positions ? '自己與 ' + positions : '自己') +
-      ' 移動力 +2，持續 2 個自身回合。' + (p.manual ? '手選落點，原建議 ' + coord(p.automatic.idx) + '。' :
-      p.ties.length > 1 ? '同人數暫選步數較少的格子。' : '') + '</p>' +
+      ' 移動力 +2，持續 2 個自身回合。' + windReason(p) + '</p>' +
       windForecast(p);
   }
   function previewUI() {
@@ -3047,7 +3055,7 @@ td {
     if (p.kind) {
       show('風舞施放格 · ' + label[p.team] + ' ' + coord(p.from),
         '<p>施放前可走 ' + p.limit + ' 步。以落點為中心，計算三格內的隊友，自己另計。' +
-        '點選座標可改試其他落點，確認施放後才會移動。</p>' +
+        '先選能加速最多隊友的格子，人數相同時選步數最少的。淺底表示與所選格的人數和步數都相同。點座標可試算其他落點。</p>' +
         '<button id="auto-site" class="primary">自動選格 · ' + coord(p.automatic.idx) + '</button>' +
         '<table><thead><tr><th>落點</th><th>步數</th><th>隊友</th><th>受益位置</th></tr></thead><tbody>' +
         p.candidates.map(b => '<tr class="' + (b.idx === p.best.idx ? 'best' : p.ties.includes(b.idx) ? 'equal' : '') +
@@ -3199,12 +3207,12 @@ td {
       <p>紅隊英雄可放在第 1 至 4 行，藍隊在第 6 至 9 行。同色再點一次可移除。用「移動」將角色放到任一空格，也可直接拖曳。「設為坦克」可切換角色身分。</p>
       <h3>2　速行風舞</h3>
       <p>點「速行風舞」再點普通英雄，可加入或取消風舞鬥士。每位鬥士戰前施放一次。切換隊伍和行動角色可以指定先後，預覽看完後按施放。所有戰前風舞完成才開始坦克行動。</p>
-      <p>按 12 月 14 日修正說明，風舞會靠近隊友施放。依玩家觀察試算最多隊友的落點，菱形範圍以施放者為中心，含自身及三格內友方。原地也可施放。戰前沿用一般步數，同分暫取步數較少，再按格序。風舞的選格獨立於坦克策略。點「選施放格」可另選可達位置，預覽不會消耗行動。</p>
+      <p>風舞以施放者為中心，加速自己和三格菱形範圍內的隊友。自動選格先看能加速多少名隊友，人數相同時選步數最少的格子。原地已能加速最多人時，就在原地施放。人數和步數都相同的格子會標上綠圈，模擬器暫按格序選一格。點「選施放格」可另選位置試算。風舞不受坦克策略排序影響。</p>
       <p>基本移動力 4 步，先前受風舞加速才可走 6 步。施放後移動力 +2，持續 2 個自身回合，重複覆蓋暫按刷新計，不能疊至 8 步。「↑2」指剩餘回合。用行動角色選擇非坦克結算自己的回合，冷卻 1 回合後可再施放。普通施放會結算施放者本回合，戰前施放不扣回合。</p>
-      <p>這裡只推演走位。速度提升可能改變實際出手先後，請自行指定次序。未計入裝備減冷卻、召喚物及其他技能。示範陣型取自既有對戰，風舞新選格仍待實戰驗證。</p>
+      <p>這裡只推演走位。速度提升可能改變實際出手先後，請自行指定次序。未計入裝備減冷卻、召喚物及其他技能。戰前施放沿用一般步數。示範陣型取自既有對戰，風舞落點由模擬器推算。</p>
       <h3>3　坦克行動</h3>
       <p>選紅隊或藍隊，金框表示預計落點。上下左右 1 步，斜向 2 步。坦克可原地行動，或移到步數內的空格，落點 3 步內須有敵人。只計格距，不檢查途中阻擋。</p>
-      <p>綠圈為前兩項啟用策略同分，風舞則為相同覆蓋。預設先比嘲諷人數，再比步數。其餘策略可手動開啟。最後同分時由左至右逐行選擇，這個先後仍待驗證。舊版代碼保留固定 6 步，點「切換新版」可改用 4 步規則。</p>
+      <p>坦克的綠圈表示前兩項啟用策略同分。預設先比嘲諷人數，再比步數。其餘策略可手動開啟。最後同分時由左至右逐行選擇，這個先後仍待驗證。舊版代碼保留固定 6 步，點「切換新版」可改用 4 步規則。</p>
       <p>每次只動一個坦克，同隊依編號輪替。執行後預覽另一隊，也可改選同隊。沿用舊模型，受嘲諷的坦克須緊鄰嘲諷者，直到另一坦克覆蓋。</p>
       <p>點開紀錄可查當次策略分數。編輯站位會清除本局狀態。復原可退回編輯前，最多回看 120 次操作。「回到開局」保留當前策略，可重跑相同陣型。</p>
       <p class="hint">鍵盤可用方向鍵選格，Enter 編輯，Ctrl / ⌘ + Z 復原，Shift + Ctrl / ⌘ + Z 重做。策略序號可用上下鍵調整。</p>`,
