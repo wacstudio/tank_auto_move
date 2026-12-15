@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
     <meta name="theme-color" content="#f6f5ef" />
-    <title>坦克行動模擬器 · V38</title>
+    <title>坦克行動模擬器 · V39</title>
     <style>
 * {
   box-sizing: border-box;
@@ -392,6 +392,7 @@ dialog {
   position: relative;
 }
 .board-header {
+  container-type: inline-size;
   justify-content: space-between;
   margin-bottom: 12px;
 }
@@ -1740,6 +1741,28 @@ td {
   .class-grid figcaption { flex-direction: column; align-items: center; gap: 0; }
 }
 
+#reset {
+  background: #fff8ee;
+  color: #925028;
+  border-color: #e6c7a5;
+}
+#reset:hover { background: #ffedd5; }
+@container (max-width: 380px) {
+  .board-header #reset .icon { display: none; }
+  .board-header button { padding-inline: 7px; }
+}
+@container (max-width: 330px) {
+  .board-header #restore .icon, .board-header .step .icon { display: none; }
+  .board-header .row { gap: 3px; }
+  .board-header .square { width: 30px; }
+  .board-header button { padding-inline: 5px; font-size: 12px; }
+  .board-header .step span[data-icon] { gap: 2px; }
+  .board-header .step b { font-size: 16px; }
+}
+@media (max-width: 719px) {
+  .board-header { min-width: min(89vw, 273px); margin-left: 50%; transform: translateX(-50%); width: 100%; }
+}
+
 </style>
     
     
@@ -1754,7 +1777,7 @@ td {
         <div class="brand row">
           <span id="logo"></span>
           <h1>坦克行動模擬器</h1>
-          <span class="version">V38</span>
+          <span class="version">V39</span>
         </div>
         <nav class="row">
           <button id="load" data-icon="folder" title="我的陣型" aria-label="我的陣型">我的陣型</button>
@@ -1825,7 +1848,8 @@ td {
               title="重做 (Ctrl+Y)"
               aria-label="重做"
             ></button>
-            <button id="restore" data-icon="rewind" title="返回首次行動前的陣型">回到開局</button>
+            <button id="restore" data-icon="rewind" title="回到本局起始陣型，保留目前策略">回到開局</button>
+            <button id="reset" data-icon="reset" title="還原最初的風舞示範、策略和顯示設定，可復原">重置</button>
           </div>
         </div>
         <div id="battlefield">
@@ -2733,13 +2757,27 @@ td {
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => ($('toast').textContent = ''), 2800);
   }
-  // Only the simulation changes state. A preview and its highlights have no side effects.
-  function change(next, record) {
-    undo.push(game);
+  // Only a full reset changes the tools, highlights and shared URL as one undoable step.
+  function viewState() {
+    return { mode, selected, range: $('show-range').checked, ties: $('show-ties').checked, hash: location.hash };
+  }
+  function applyView(view) {
+    selectTool(view.mode);
+    selected = view.selected;
+    $('show-range').checked = view.range;
+    $('show-ties').checked = view.ties;
+    if (location.hash !== view.hash) {
+      const base = location.href.split('#')[0];
+      history.replaceState(history.state, '', base + view.hash);
+    }
+  }
+  function change(next, record, view) {
+    undo.push({ game, view: view && viewState() });
     if (undo.length > 120) undo.shift();
     redo = [];
     game = next;
     selected = null;
+    if (view) applyView(view);
     render(record);
   }
   function travel(back) {
@@ -2747,11 +2785,25 @@ td {
       to = back ? redo : undo;
     if (!from.length) return;
     const last = game.log[0];
-    to.push(game);
-    game = from.pop();
+    const entry = from.pop();
+    to.push({ game, view: entry.view && viewState() });
+    game = entry.game;
     selected = null;
+    if (entry.view) applyView(entry.view);
     render(!back && game.log[0] !== last ? game.log[0] : null);
     if (!stopCast) toast(back ? '已復原' : '已重做');
+  }
+  function resetSimulator() {
+    endDrag(null, true);
+    const initial = newMatch();
+    const defaults = { mode: 'move', selected: null, range: true, ties: true, hash: '' };
+    if (!game.log.length && JSON.stringify(game) === JSON.stringify(initial) &&
+        JSON.stringify(viewState()) === JSON.stringify(defaults)) {
+      toast('已是最初的風舞示範與預設設定。');
+      return;
+    }
+    change(initial, null, defaults);
+    toast('已重置為風舞示範和預設設定，可按「復原」返回。');
   }
   function replaceBoard(state, team = game.team, rules = game.rules, classic = game.classic) {
     const reset = game.log.length > 0;
@@ -2795,10 +2847,13 @@ td {
       setMode('move');
     } else replaceBoard(next);
   }
-  function setMode(value) {
-    selected = null;
+  function selectTool(value) {
     mode = value;
     query('[data-mode]').forEach((el) => el.setAttribute('aria-pressed', el.dataset.mode === mode));
+  }
+  function setMode(value) {
+    selected = null;
+    selectTool(value);
     refreshBoard();
     if (innerWidth <= 719) {
       scrollToPanel('battlefield');
@@ -3164,6 +3219,7 @@ td {
   }
   function render(record) {
     stopCast?.();
+    $('cast-status').textContent = '';
     const cast = record && !prefersReduced.matches && Element.prototype.animate
       ? window.TankEffects.describeCast(record) : null;
     preview = planAction();
@@ -3474,7 +3530,8 @@ td {
       <p>選紅隊或藍隊，金框表示預計落點。上下左右 1 步，斜向 2 步。坦克可原地行動，或移到步數內的空格，落點 3 步內須有敵人。只計格距，不檢查途中阻擋。</p>
       <p>坦克的綠圈表示前兩項啟用策略同分。預設先比嘲諷人數，再比步數。其餘策略可手動開啟。最後同分時由左至右逐行選擇，這個先後仍待驗證。舊版代碼保留固定 6 步，點「切換新版」可改用 4 步規則。</p>
       <p>每次只動一個坦克，同隊依編號輪替。執行後預覽另一隊，也可改選同隊。沿用舊模型，受嘲諷的坦克須緊鄰嘲諷者，直到另一坦克覆蓋。</p>
-      <p>點開紀錄可查當次策略分數。編輯站位會清除本局狀態。復原可退回編輯前，最多回看 120 次操作。「回到開局」保留當前策略，可重跑相同陣型。</p>
+      <p>點開紀錄可查當次策略分數。編輯站位會清除本局狀態。復原可退回編輯前，最多回看 120 次操作。</p>
+      <p>「回到開局」讓本局陣型重新開始，保留目前策略。「重置」還原首次開啟時的風舞示範、預設策略與顯示設定，並移除網址中的陣型碼。已儲存的陣型會保留，按「復原」可返回重置前。</p>
       <p class="hint">鍵盤可用方向鍵選格，Enter 編輯，Ctrl / ⌘ + Z 復原，Shift + Ctrl / ⌘ + Z 重做。策略序號可用上下鍵調整。</p>`,
     );
   }
@@ -3532,6 +3589,7 @@ td {
   $('rules-reset').onclick = () => change({ ...game, rules: A.defaultStrategies() });
   $('undo').onclick = () => travel(true);
   $('redo').onclick = () => travel(false);
+  $('reset').onclick = resetSimulator;
   $('restore').onclick = () => {
     change(newMatch(game.start, game.startTeam, game.rules, game.classic));
     toast('已回到開局，沿用當前策略。');
