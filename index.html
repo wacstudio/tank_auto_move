@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
     <meta name="theme-color" content="#f6f5ef" />
-    <title>坦克行動模擬器 · V41</title>
+    <title>坦克行動模擬器 · V42</title>
     <style>
 * {
   box-sizing: border-box;
@@ -293,99 +293,44 @@ dialog {
   width: 16px;
   height: 16px;
 }
-#priorities {
-  display: grid;
-  list-style: none;
-  padding: 0;
-  gap: 7px;
-  margin-bottom: 11px;
-}
-.rule {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 4px 10px 4px 3px;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  height: 47px;
-  background: white;
-  position: relative;
-  user-select: none;
-}
-.rule.off {
-  background: #f6f7f3;
-  color: #69766e;
-}
-.rule button {
-  padding: 0;
-  background: none;
-  border: 0;
-  gap: 3px;
-  min-height: 34px;
-  cursor: grab;
-  touch-action: none;
-}
-.rule button svg {
-  color: #95a49c;
-  flex-shrink: 0;
-}
-.rank {
-  width: 23px;
-  height: 23px;
-  display: grid;
-  place-items: center;
-  background: #e3f0e9;
+.fixed-tag {
+  font-size: 12px;
+  font-weight: 600;
   color: var(--green);
-  font-size: 13px;
+  background: #e6f3eb;
   border-radius: 6px;
+  padding: 3px 8px;
 }
-.off .rank {
-  background: #e7ebe6;
-  color: #586963;
+#priorities {
+  list-style: none;
+  margin: 0 0 10px;
+  padding: 0;
+  counter-reset: priority;
 }
-.rule label {
-  flex: 1;
+#priorities li {
+  counter-increment: priority;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  cursor: pointer;
+  gap: 9px;
+  padding: 6px 0;
   font-size: 14px;
-  font-weight: 700;
-  min-height: 36px;
+  font-weight: 600;
 }
-.rule.chosen {
-  opacity: 0.55;
+#priorities li + li {
+  border-top: 1px solid #edf0eb;
 }
-.rule.over {
-  border-color: var(--green);
-  box-shadow: 0 -2px 0 var(--green);
-}
-.rule input {
-  appearance: none;
-  margin: 0;
-  border: 0;
-  width: 32px;
-  height: 19px;
-  border-radius: 20px;
-  background: #b9c3bf;
-  cursor: pointer;
-  padding: 3px;
-}
-.rule input:checked {
-  background: var(--green);
-}
-.rule input:before {
-  content: '';
-  display: block;
+#priorities li::before {
+  content: counter(priority);
+  flex: 0 0 22px;
+  text-align: center;
+  font-size: 12px;
+  line-height: 22px;
+  background: #edf4ef;
   border-radius: 50%;
-  background: white;
-  width: 13px;
-  height: 13px;
-  box-shadow: 0 1px 2px #1025163d;
-  transition: transform 0.15s;
+  color: var(--green);
 }
-.rule input:checked:before {
-  transform: translateX(13px);
+#rules-panel .hint + .hint {
+  margin-top: 4px;
 }
 .center {
   min-width: 0;
@@ -1083,12 +1028,8 @@ td {
   .heading {
     margin-bottom: 10px;
   }
-  .rule {
-    height: 42px;
-  }
-  #priorities {
-    gap: 5px;
-    margin-bottom: 7px;
+  #priorities li {
+    padding-block: 4px;
   }
   .tools button {
     min-height: 38px;
@@ -1114,7 +1055,7 @@ td {
   section {
     padding: 15px;
   }
-  .rule label {
+  #priorities li {
     font-size: 13px;
   }
 }
@@ -1316,7 +1257,7 @@ td {
   .teams button {
     font-size: 12px;
   }
-  .rule label {
+  #priorities li {
     font-size: 13px;
   }
 }
@@ -1327,11 +1268,6 @@ td {
   }
 }
 
-#ranks button {
-  min-width: 0;
-  padding-inline: 0;
-  flex: 1;
-}
 #saved {
   display: grid;
   gap: 7px;
@@ -1927,7 +1863,7 @@ td {
         <div class="brand row">
           <span id="logo"></span>
           <h1>坦克行動模擬器</h1>
-          <span class="version">V41</span>
+          <span class="version">V42</span>
         </div>
         <nav class="row">
           <button id="load" data-icon="folder" title="我的陣型" aria-label="我的陣型">我的陣型</button>
@@ -1964,19 +1900,22 @@ td {
             <button id="clear" data-icon="trash">清空</button>
           </div>
         </section>
-        <section id="rules-panel">
+        <section id="rules-panel" aria-labelledby="rules-title">
           <div class="heading row">
-            <h2 data-icon="sort">坦克 AI 優先順序</h2>
-            <button
-              class="square subtle"
-              id="rules-reset"
-              data-icon="reset"
-              aria-label="還原預設策略"
-              title="還原預設策略"
-            ></button>
+            <h2 id="rules-title" data-icon="sort">坦克選格順序</h2>
+            <span class="fixed-tag">固定規則</span>
           </div>
-          <ol id="priorities"></ol>
-          <p class="hint">拖曳或點序號調整。預設先比人數，再比步數。其餘順序待驗證。</p>
+          <ol id="priorities">
+            <li>受嘲諷時，覆蓋並靠近來源</li>
+            <li>主目標優先選替身</li>
+            <li>覆蓋最多敵人</li>
+            <li>移動步數最少</li>
+            <li>主目標生命百分比最低</li>
+            <li>離主目標最近</li>
+            <li>仍同分時由左至右、由上至下</li>
+          </ol>
+          <p class="hint">依序比較，同分才看下一項。虹寵抵擋前仍計入人數。</p>
+          <p class="hint">本棋盤沒有替身，角色視為滿血。最後的格序是暫定規則。</p>
         </section>
       </aside>
       <div class="center">
@@ -1999,8 +1938,8 @@ td {
               title="重做 (Ctrl+Y)"
               aria-label="重做"
             ></button>
-            <button id="restore" data-icon="rewind" title="回到本局起始陣型，保留目前策略">回到開局</button>
-            <button id="reset" data-icon="reset" title="還原最初的風舞示範、策略和顯示設定，可復原">重置</button>
+            <button id="restore" data-icon="rewind" title="回到本局起始陣型">回到開局</button>
+            <button id="reset" data-icon="reset" title="還原最初的風舞示範和顯示設定，可復原">重置</button>
           </div>
         </div>
         <div id="battlefield">
@@ -2046,7 +1985,7 @@ td {
       </aside>
       <div class="mobile-dock">
         <button data-panel="edit-panel" data-icon="grid">編輯</button>
-        <button data-panel="rules-panel" data-icon="sort">策略</button>
+        <button data-panel="rules-panel" data-icon="sort">規則</button>
         <button id="quick-act" hidden></button>
         <button data-panel="sim-panel" data-icon="eye">預覽</button>
         <button data-panel="history-panel" data-icon="history">紀錄</button>
@@ -2080,23 +2019,20 @@ td {
   );
   const distance = (a, b) => distances[a][b];
 
-  // A lower score ranks first. Ties continue to the next enabled rule.
-  const scores = {
-    count: (c) => -c.tauntCount,
-    steps: (c) => c.steps,
-    forward: (c) => -c.forward,
-    teammates: (c) => c.teammateDist,
-    enemiesDist: (c) => -c.enemyDist,
-  };
+  // Keep the order fixed across previews, real actions and GIFs. The caller
+  // may supply an old rule array, but no saved preferences can change it.
+  const rank = Object.freeze({
+    sourceDist: c => c.sourceDist,
+    decoy: c => c.decoy ? 0 : 1,
+    count: c => -c.tauntCount,
+    steps: c => c.steps,
+    hp: c => c.hp,
+    targetDist: c => c.targetDist,
+  });
 
-  function defaultStrategies() {
-    return [
-      { id: 'count', name: '嘲諷人數最大化', enabled: true },
-      { id: 'steps', name: '移動步數最小化', enabled: true },
-      { id: 'forward', name: '向前推進優先', enabled: false },
-      { id: 'teammates', name: '靠近隊友優先', enabled: false },
-      { id: 'enemiesDist', name: '遠離敵人優先', enabled: false },
-    ];
+  function hpFraction(unit) {
+    const max = unit.stats?.maxHp ?? unit.maxHp;
+    return Number.isFinite(unit.hp) && max > 0 ? unit.hp / max : 1;
   }
 
   function cell(type = null, tankId = null) {
@@ -2151,8 +2087,9 @@ td {
 
   const moveLimit = (unit, classic = false) => classic || unit?.windTurns > 0 ? MAX_STEPS : BASE_STEPS;
   const tick = (unit) => {
-    if (!unit.windTurns && !unit.cooldown) return unit;
+    if (!unit.windTurns && !unit.cooldown && !unit.taunted) return unit;
     const next = { ...unit };
+    if (next.taunted) Object.assign(next, { taunted: false, tauntedByAction: null, tauntedByTank: null });
     if (next.windTurns) next.windTurns--;
     if (next.cooldown) next.cooldown--;
     return next;
@@ -2283,8 +2220,8 @@ td {
     return formation(grid);
   }
 
-  function preview(state, team, strategies = defaultStrategies(), classic = false) {
-    const active = strategies.filter((s) => s.enabled && Object.hasOwn(scores, s.id)).map((s) => s.id);
+  function preview(state, team, options, classic = options?.classic === true) {
+    const active = [];
     const tank = nextTank(state, team);
     const candidates = [];
     const result = {
@@ -2305,67 +2242,68 @@ td {
 
     const unit = state.grid[tank.idx];
     const source = unit.taunted && unit.tauntedByTank;
-    const friends = [],
-      enemies = [];
+    const enemies = [];
     state.grid.forEach((other, i) => {
-      if (!other.type || i === tank.idx) return;
-      if (other.type === team) friends.push(i);
-      else {
-        enemies.push(i);
-        if (source && other.type === source.team && other.tankId === source.id) {
-          result.taunterIdx = i;
-        }
-      }
+      if (!other.type || other.type === team) return;
+      enemies.push(i);
+      if (source && other.type === source.team && other.tankId === source.id) result.taunterIdx = i;
     });
     if (!enemies.length) return { ...result, status: 'noEnemy' };
+
+    const forced = result.taunterIdx !== null;
+    // The formation editor has full-health heroes and no decoy slots. Leave the
+    // two conditional PvP criteria dormant unless the board has those data.
+    const hasDecoy = enemies.some(i => state.grid[i].kind === 'decoy');
+    const hasHp = enemies.some(i => hpFraction(state.grid[i]) !== 1);
+    if (forced) active.push('sourceDist');
+    if (hasDecoy) active.push('decoy');
+    active.push('count', 'steps');
+    const tiedThroughSteps = active.length;
+    if (hasHp) active.push('hp');
+    if (!forced) active.push('targetDist');
 
     for (let idx = 0; idx < SIZE; idx++) {
       const steps = distance(tank.idx, idx);
       if (steps > result.limit || (state.grid[idx].type && idx !== tank.idx)) continue;
-      if (result.taunterIdx !== null && distance(idx, result.taunterIdx) !== 1) continue;
-      const tList = enemies.filter((i) => distance(idx, i) <= RADIUS);
-      if (!tList.length) continue;
-      // Score the area before immunity. V34 links keep the original candidate shape.
+      const tList = enemies.filter(i => distance(idx, i) <= RADIUS);
+      if (!tList.length || (forced && !tList.includes(result.taunterIdx))) continue;
+      // Like the 4v4 self-centred area attack, rank the source first, otherwise
+      // the nearest target. Grid order breaks equal distances on this board.
+      const primary = forced ? result.taunterIdx :
+        tList.reduce((a,b) => distance(idx, b) < distance(idx, a) ? b : a);
+      const targetDist = distance(idx, primary);
       const guarded = tList.filter(i => petReady(state.grid[i]));
       const landed = guarded.length ? tList.filter(i => !petReady(state.grid[i])) : tList;
-      const sum = (total, i) => total + distance(idx, i);
       candidates.push({
-        idx,
-        tauntCount: tList.length,
-        steps,
-        tList,
+        idx, steps, primary, targetDist, tList, tauntCount: tList.length,
+        ...(forced && { sourceDist: targetDist }),
+        ...(hasDecoy && { decoy: state.grid[primary].kind === 'decoy' }),
+        ...(hasHp && { hp: hpFraction(state.grid[primary]) }),
         ...(!classic && { guarded, landed }),
-        forward: team === 'red' ? row(idx) - row(tank.idx) : row(tank.idx) - row(idx),
-        teammateDist: friends.reduce(sum, 0),
-        enemyDist: enemies.reduce(sum, 0),
-        r: row(idx),
-        c: col(idx),
+        r: row(idx), c: col(idx),
       });
     }
     if (!candidates.length) return { ...result, status: 'blocked' };
 
-    const rules = active.map((id) => scores[id]);
+    const rules = active.map(id => rank[id]);
     candidates.sort((a, b) => {
       for (const score of rules) {
         const delta = score(a) - score(b);
         if (delta) return delta;
       }
-      return a.idx - b.idx; // V33 scans rows from top left, even with all rules off.
+      return a.idx - b.idx;
     });
     const best = candidates[0];
-    const tied = (subset) =>
-      candidates.filter((c) => subset.every((score) => score(c) === score(best))).map((c) => c.idx);
+    const tied = subset => candidates.filter(c => subset.every(score => score(c) === score(best))).map(c => c.idx);
     return {
-      ...result,
-      status: 'ok',
-      best,
-      ties: tied(rules.slice(0, 2)),
+      ...result, status: 'ok', best,
+      ties: tied(rules.slice(0, tiedThroughSteps)),
       fullTies: tied(rules),
     };
   }
 
-  function act(state, team, strategies, classic = false) {
-    const plan = preview(state, team, strategies, classic);
+  function act(state, team, options, classic = options?.classic === true) {
+    const plan = preview(state, team, options, classic);
     if (plan.status === 'noTank' || plan.status === 'noEnemy') return { ...plan, state };
     const list = tanks(state, team);
     const current = list.findIndex((t) => t.id === plan.tankId);
@@ -2410,7 +2348,6 @@ td {
     windAct,
     finishHero,
     RADIUS,
-    defaultStrategies,
     emptyState,
     initialState,
     distance,
@@ -2432,9 +2369,9 @@ td {
   const commonJS = typeof module !== 'undefined' && module.exports;
   const A = commonJS ? require('./engine.js') : window.TankAI;
   const size = A.ROWS * A.COLS;
-  // These digit assignments are permanent even if the UI changes its order.
-  const ids = ['count', 'steps', 'forward', 'teammates', 'enemiesDist'];
-  const defaults = A.defaultStrategies();
+  // V34–36 links require five strategy digits. Only the historical default is
+  // written. Validate old permutations when importing, then discard them.
+  const legacyHeader = '56234';
   const isTeam = (team) => team === 'red' || team === 'blue';
   const teamName = (letter) => letter === 'r' ? 'red' : 'blue';
 
@@ -2464,17 +2401,8 @@ td {
 
   function encode(input) {
     if (!input) return;
-    const { state, team, rules, classic = false } = input;
+    const { state, team, classic = false } = input;
     if (!isTeam(team) || typeof classic !== 'boolean' || !validBoard(state?.grid, classic)) return;
-    if (!Array.isArray(rules) || rules.length !== ids.length) return;
-    let seq = '';
-    const seen = new Set();
-    for (const rule of rules) {
-      const digit = ids.indexOf(rule?.id);
-      if (digit < 0 || seen.has(digit) || typeof rule.enabled !== 'boolean') return;
-      seen.add(digit);
-      seq += digit + (rule.enabled ? ids.length : 0);
-    }
     const cells = state.grid.map(({ type, tankId, look, windCaster, rainbowPet }) => {
       if (!type) return '';
       let piece = type[0] + (tankId ?? 0);
@@ -2485,7 +2413,7 @@ td {
       return piece;
     });
     const version = classic ? 't34_' : state.grid.some(u => u.rainbowPet) ? 't36_' : 't35_';
-    return version + team[0] + seq + '_' + cells.join('.');
+    return version + team[0] + legacyHeader + '_' + cells.join('.');
   }
 
   function decode(text) {
@@ -2503,11 +2431,7 @@ td {
     if ((version === '36') !== pieces.includes('p')) return;
     const cells = pieces.split('.');
     if (cells.length !== size) return;
-    const rules = Array.from(seq, (digit) => {
-      const id = ids[Number(digit) % ids.length];
-      return { ...defaults.find((rule) => rule.id === id), enabled: Number(digit) >= ids.length };
-    });
-    if (new Set(rules.map((rule) => rule.id)).size !== ids.length) return;
+    if (new Set(Array.from(seq, digit => Number(digit) % 5)).size !== 5) return;
     const state = A.emptyState();
     const piece = classic ? /^([rb])(0|[1-9][0-9]?)$/ : /^([rb])(0|[1-9][0-9]?)(?:l([012]))?(?:w([01]))?(p1)?$/;
     for (let i = 0; i < size; i++) {
@@ -2523,7 +2447,7 @@ td {
       if (pet) unit.rainbowPet = true;
     }
     if (!validBoard(state.grid, classic)) return;
-    return { state, team: teamName(side), rules, classic };
+    return { state, team: teamName(side), classic };
   }
 
   const api = { encode, decode };
@@ -3054,8 +2978,8 @@ td {
     const order = first === 'red' ? ['red', 'blue'] : ['blue', 'red'];
     // Use exactly the same reset of turn counters, buffs and pet charges as a saved formation.
     const copy = forms.decode(forms.encode({ state: source, team: first,
-      rules: game.rules ?? A.defaultStrategies(), classic: game.classic }));
-    if (!copy) throw new Error('無法讀取陣型，請檢查角色與策略。');
+      classic: game.classic }));
+    if (!copy) throw new Error('無法讀取陣型，請檢查角色與陣型。');
     let { state, classic } = copy;
     for (const team of order) {
       const index = wind[team];
@@ -3096,7 +3020,7 @@ td {
         if (id > counts[side]) continue;
         // A team with no enemies never advances its counter. Still report each tank once.
         const turn = state.turn[team] === id ? state : { ...state, turn: { ...state.turn, [team]: id } };
-        record('taunt', A.act(turn, team, copy.rules, classic));
+        record('taunt', A.act(turn, team, { classic }));
       }
     }
     return { initial, first, events, final: state, classic };
@@ -3519,35 +3443,24 @@ td {
     blue: '在第 6 至 9 行放置，再點一次移除。',
   };
   const short = {
-    count: '覆蓋',
-    steps: '步數',
-    forward: '前進',
-    teammates: '隊友距離',
-    enemiesDist: '敵人距離',
+    sourceDist: '距嘲諷者', decoy: '替身', count: '覆蓋', steps: '步數',
+    hp: '生命比例', targetDist: '距主目標',
   };
-  const prop = {
-    count: 'tauntCount',
-    steps: 'steps',
-    forward: 'forward',
-    teammates: 'teammateDist',
-    enemiesDist: 'enemyDist',
-  };
-  const fullInfo = {
-    count: '按嘲諷範圍內的敵人數選格，虹寵在結算時抵擋',
-    steps: '移動步數越少越好',
-    forward: '朝敵方推進越遠越好',
-    teammates: '與所有隊友的距離總和越小越好',
-    enemiesDist: '與所有敵人的距離總和越大越好',
-  };
+  const value = (c, id) => id === 'count' ? c.tauntCount : c[id];
+  function metric(c, id) {
+    if (id === 'decoy') return c.decoy ? '是' : '否';
+    if (id === 'hp') return (100 * c.hp).toFixed(1) + '%';
+    return value(c, id);
+  }
   const grid = $('board'),
     dialog = $('box'),
     content = $('content');
   const prefersReduced = matchMedia('(prefers-reduced-motion: reduce)');
-  function newMatch(state = A.windExample(), team = 'red', rules = A.defaultStrategies(), classic = false) {
-    return { state, start: state, team, startTeam: team, rules, log: [], classic };
+  function newMatch(state = A.windExample(), team = 'red', classic = false) {
+    return { state, start: state, team, startTeam: team, log: [], classic };
   }
   function tankPreview(state = game.state, team = game.team) {
-    return A.preview(state, team, game.rules, game.classic);
+    return A.preview(state, team, { classic: game.classic });
   }
   function pending(team) {
     return A.pendingWind(game.state).filter(i => !team || game.state.grid[i].type === team);
@@ -3568,11 +3481,11 @@ td {
     const select = $('actor');
     const options = [new Option(tank ? '坦克 T' + tank.id + ' · ' + coord(tank.idx) : '坦克未配置', '')];
     const allowed = waiting.length ? pending(team) : state.grid.flatMap((u,i) =>
-      u.type === team && !u.tankId && (u.windCaster || u.windTurns) ? [i] : []);
+      u.type === team && !u.tankId && (u.windCaster || u.windTurns || u.taunted) ? [i] : []);
     for (const i of allowed) {
       const u = state.grid[i];
       const title = waiting.length ? '戰前風舞' : !u.windCaster ? '英雄' : u.cooldown ? '風舞冷卻' : '速行風舞';
-      options.push(new Option(title + ' · ' + coord(i) + (u.windTurns ? '（加速 ' + u.windTurns + '）' : ''), String(i)));
+      options.push(new Option(title + ' · ' + coord(i) + (u.windTurns ? '（加速 ' + u.windTurns + '）' : '') + (u.taunted ? '（受嘲諷）' : ''), String(i)));
     }
     select.replaceChildren(...options);
     select.value = preview.kind ? String(preview.from) : '';
@@ -3642,9 +3555,9 @@ td {
     change(initial, null, defaults);
     toast('已重置為風舞示範和預設設定，可按「復原」返回。');
   }
-  function replaceBoard(state, team = game.team, rules = game.rules, classic = game.classic) {
+  function replaceBoard(state, team = game.team, classic = game.classic) {
     const reset = game.log.length > 0;
-    change(newMatch(state, team, rules, classic));
+    change(newMatch(state, team, classic));
     if (reset) toast('陣型已更新，行動從第 0 動開始。可按復原返回。');
   }
   function edit(i) {
@@ -3670,13 +3583,13 @@ td {
     if (mode === 'pet') {
       const reset = game.log.length > 0;
       const modernized = game.classic;
-      replaceBoard(next, game.team, game.rules, false);
+      replaceBoard(next, game.team, false);
       toast(coord(i) + (next.grid[i].rainbowPet ? ' 已裝上虹寵，可擋一次嘲諷' : ' 已移除虹寵') +
         (modernized ? ' · 切換為基本 4 步' : reset ? ' · 已重新開局' : ''));
       return;
     }
     if (mode === 'wind') {
-      replaceBoard(next, next.grid[i].type, game.rules, false);
+      replaceBoard(next, next.grid[i].type, false);
       if (next.grid[i].windCaster) {
         game = { ...game, focus: i };
         render();
@@ -3724,7 +3637,7 @@ td {
       render();
       return;
     }
-    const result = A.act(game.state, game.team, game.rules, game.classic);
+    const result = A.act(game.state, game.team, { classic: game.classic });
     if (result.state === game.state) {
       toast(issue(result));
       return;
@@ -3781,41 +3694,34 @@ td {
     if (p.status === 'noTank') return label[p.team] + '沒有坦克。選「設為坦克」再點一名英雄。';
     if (p.status === 'noEnemy') return '場上沒有敵人。請先放置' + label[other(p.team)] + '英雄。';
     return p.taunterIdx !== null
-      ? '受到嘲諷，無法在 ' + p.limit + ' 步內緊鄰嘲諷者。'
+      ? '受嘲諷，' + p.limit + ' 步內沒有能覆蓋 ' + coord(p.taunterIdx) + ' 的落點。'
       : p.limit + ' 步內找不到能嘲諷敵人的空格。';
   }
   function explanation(p) {
     if (!p.best) return issue(p);
-    const pre = p.taunterIdx === null ? '' : '受嘲諷，須緊鄰 ' + coord(p.taunterIdx) + '。';
-    if (!p.active.length) return pre + '所有策略已關閉，依格序選擇第一個合法落點。';
+    const b = p.best, dest = coord(b.idx);
+    const pre = p.taunterIdx === null ? '' :
+      '受 ' + coord(p.taunterIdx) + ' 嘲諷，最近可到相距 ' + b.sourceDist + ' 格。';
     let pool = p.candidates;
-    if (pool.length === 1) return pre + '只有 ' + coord(p.best.idx) + ' 符合行動條件。';
+    if (pool.length === 1) return pre + '只有 ' + dest + ' 符合行動條件。';
     for (const id of p.active) {
-      const key = prop[id];
-      const next = pool.filter((c) => c[key] === p.best[key]);
+      const next = pool.filter(c => value(c, id) === value(b, id));
       if (next.length === 1) {
-        const note = {
-          count: '只有這格能覆蓋 ' + p.best.tauntCount + ' 人',
-          steps: '這格只需 ' + p.best.steps + ' 步，移動最少',
-          forward: '這格最靠近敵方底線',
-          teammates: '這格與隊友的距離總和最小',
-          enemiesDist: '這格與敵人的距離總和最大',
+        if (id === 'steps') return pre + pool.length + ' 格都能覆蓋 ' + b.tauntCount + ' 人，' +
+          dest + (b.steps ? ' 只需走 ' + b.steps + ' 步。' : ' 可原地嘲諷。');
+        if (id === 'targetDist') return pre + pool.length + ' 格覆蓋人數與步數相同，' +
+          dest + ' 距主目標 ' + coord(b.primary) + ' 最近，相距 ' + b.targetDist + ' 格。';
+        const reason = {
+          sourceDist: '最靠近嘲諷者',
+          decoy: '的主目標是替身',
+          count: '能覆蓋最多敵人，共 ' + b.tauntCount + ' 人',
+          hp: '的主目標生命比例最低',
         };
-        if (id === 'steps' && p.active[0] === 'count')
-          return (
-            pre +
-            pool.length +
-            ' 格可覆蓋 ' +
-            p.best.tauntCount +
-            ' 人，' +
-            coord(p.best.idx) +
-            (p.best.steps ? ' 最近。' : ' 可原地嘲諷。')
-          );
-        return pre + (pool.length !== p.candidates.length ? pool.length + ' 格同分，' : '') + note[id] + '。';
+        return pre + dest + ' ' + reason[id] + '。';
       }
       pool = next;
     }
-    return pre + pool.length + ' 格所有條件同分，按格序選 ' + coord(p.best.idx) + '。';
+    return pre + pool.length + ' 格仍同分，暫按格序選 ' + dest + '。';
   }
   function windForecast(p) {
     const tank = A.nextTank(game.state, p.team);
@@ -3845,7 +3751,7 @@ td {
       act.innerHTML = icon('check') + '結束自身回合';
       const u = game.state.grid[p.from];
       $('summary').innerHTML = '<p id="why">' + coord(p.from) + (u.cooldown ? ' 風舞冷卻中。' : ' 暫不施放戰技。') +
-        '只結算本人的加速與冷卻，剩餘加速 ' + (u.windTurns || 0) + ' 回合。</p>';
+        (u.taunted ? '結束自身回合後解除嘲諷。' : '') + '剩餘加速 ' + (u.windTurns || 0) + ' 回合。</p>';
       return;
     }
     act.innerHTML = icon('play') + (p.opening ? '施放戰前風舞' : '施放速行風舞');
@@ -3993,38 +3899,6 @@ td {
     else routes();
   }
 
-  function ruleUI() {
-    const list = $('priorities');
-    list.innerHTML = game.rules
-      .map(
-        (r, i) => `<li class="rule ${r.enabled ? '' : 'off'}" data-pos="${i}">
-      <button class="grip" aria-label="調整${r.name}的順位" title="拖曳、點按或使用上下鍵排序">${icon('drag')}<span class="rank">${i + 1}</span></button>
-      <label title="${fullInfo[r.id]}">${r.name}<input role="switch" type="checkbox" ${r.enabled ? 'checked' : ''}></label>
-    </li>`,
-      )
-      .join('');
-    query('.rule').forEach((el, i) => {
-      const grip = el.querySelector('.grip');
-      grip.onclick = () => rankDialog(i);
-      grip.onkeydown = (e) => {
-        if (!['ArrowUp', 'ArrowDown'].includes(e.key)) return;
-        e.preventDefault();
-        reorder(i, i + (e.key === 'ArrowDown' ? 1 : -1));
-      };
-      grip.onpointerdown = (e) => startDrag(e, 'rule', i, el);
-      el.querySelector('input').onchange = () => {
-        change({ ...game, rules: game.rules.map((r, j) => (j === i ? { ...r, enabled: !r.enabled } : r)) });
-        query('.rule input')[i].focus({ preventScroll: true });
-      };
-    });
-  }
-  function reorder(i, j) {
-    if (i === j || j < 0 || j >= 5) return;
-    const rules = game.rules.slice();
-    rules.splice(j, 0, ...rules.splice(i, 1));
-    change({ ...game, rules });
-    query('.grip')[j].focus({ preventScroll: true });
-  }
   function records() {
     $('record-count').textContent = game.state.action > 120 ? '最近 120 動' : game.log.length + ' 筆';
     $('records').innerHTML = game.log.length
@@ -4044,7 +3918,7 @@ td {
             }
             const defended = b && blocked(b).length
               ? '<span class="pet-log">虹寵抵擋 ' + blocked(b).map(coord).join('、') + '</span><br>' : '';
-            const info = b ? r.active.map((id) => short[id] + ' ' + b[prop[id]]).join(' → ') : '';
+            const info = b ? r.active.map((id) => short[id] + ' ' + metric(b, id)).join(' → ') : '';
             return `<details class="entry"><summary>${piece(r.team, true)}<strong class="${r.team}">#${r.num} ${label[r.team]} T${r.tankId}</strong> ${b ? coord(r.from) + ' → ' + coord(b.idx) : '跳過'}</summary>
         <p class="hint">${b ? '移動 ' + b.steps + '/' + r.limit + ' 步' + (r.windTurns ? '（風舞）' : '') + ' · 嘲諷 ' + hits(b).length + ' 人' + (defended ? ' · 擋 ' + blocked(b).length : '') : '沒有合法落點'}</p>
         <div class="meta">${b ? defended + '受嘲諷格 ' + (hits(b).map(coord).join('、') || '無') + '<br>' + (info || '依格序決定') : issue(r)}</div>
@@ -4072,7 +3946,6 @@ td {
     $('restore').disabled = game.log.length === 0;
     $('clear').disabled = game.state.grid.every((u) => !u.type);
     refreshBoard(!!cast);
-    ruleUI();
     records();
     if (cast) showCast(cast, record);
     else showPreview();
@@ -4087,76 +3960,57 @@ td {
     quick.setAttribute('aria-label', $('act').textContent);
   }
   // Pointer capture keeps touch and mouse gestures together even outside a cell.
-  function startDrag(e, kind, i, el) {
+  function startDrag(e, i, el) {
     if (e.button !== 0 || drag || !e.isPrimary) return;
-    drag = { kind, i, el, x: e.clientX, y: e.clientY, id: e.pointerId,
+    drag = { i, el, x: e.clientX, y: e.clientY, id: e.pointerId,
       touch: e.pointerType === 'touch', over: null, ghost: null };
     e.currentTarget.setPointerCapture(e.pointerId);
   }
   // Keep a completed piece drag from swallowing the next tap on touch screens.
-  for (const area of [grid, $('priorities')])
-    area.addEventListener(
-      'touchmove',
-      (e) => {
-        if (drag && e.cancelable && e.target.closest('.occupied,.grip')) e.preventDefault();
-      },
-      { passive: false },
-    );
+  grid.addEventListener('touchmove', e => {
+    if (drag && e.cancelable && e.target.closest('.occupied')) e.preventDefault();
+  }, { passive: false });
   function lift(d) {
-    const unit = d.kind === 'unit';
-    if (unit) {
-      // A wind/cast preview may have replaced the actor since pointerdown.
-      if (stopCast) refreshBoard();
-      d.el = cells[d.i].querySelector('.actor');
-      grid.classList.add('dragging');
-      cells[d.i].classList.add('source');
-    }
+    // A wind/cast preview may have replaced the actor since pointerdown.
+    if (stopCast) refreshBoard();
+    d.el = cells[d.i].querySelector('.actor');
+    grid.classList.add('dragging');
+    cells[d.i].classList.add('source');
     d.ghost = d.el.cloneNode(true);
     d.ghost.classList.add('floating');
     d.ghost.setAttribute('aria-hidden', 'true');
     const width = d.el.getBoundingClientRect().width;
-    d.size = unit ? Math.max(d.touch ? 64 : 54, width * 1.12) : width;
+    d.size = Math.max(d.touch ? 64 : 54, width * 1.12);
     d.ghost.style.width = d.size + 'px';
-    if (unit) {
-      d.ghost.style.left = d.ghost.style.top = '0';
-      d.tag = document.createElement('span');
-      d.tag.className = 'drag-label';
-      d.ghost.append(d.tag);
-      d.ghost.classList.toggle('lifted', d.touch);
-    }
+    d.ghost.style.left = d.ghost.style.top = '0';
+    d.tag = document.createElement('span');
+    d.tag.className = 'drag-label';
+    d.ghost.append(d.tag);
+    d.ghost.classList.toggle('lifted', d.touch);
     document.body.appendChild(d.ghost);
     d.el.style.opacity = '.32';
   }
   function clearTarget(d) {
-    d.over?.classList.remove('drop', 'blocked-drop', 'over');
+    d.over?.classList.remove('drop', 'blocked-drop');
   }
   function moveDrag(e) {
     if (!drag || drag.id !== e.pointerId) return;
-    const d = drag, rule = d.kind === 'rule';
+    const d = drag;
     if (!d.ghost) {
-      const threshold = rule ? 7 : d.touch ? 8 : 4;
+      const threshold = d.touch ? 8 : 4;
       if (Math.hypot(e.clientX - d.x, e.clientY - d.y) < threshold) return;
       lift(d);
     }
     // The drawing follows the pointer, but the actual pointer always chooses the cell.
     const x = e.clientX, y = e.clientY;
-    const over = document.elementFromPoint(x, y)?.closest(rule ? '#priorities .rule' : '#board .cell') ?? null;
+    const over = document.elementFromPoint(x, y)?.closest('#board .cell') ?? null;
     const half = d.size / 2;
-    if (rule) {
-      d.ghost.style.left = x + 'px';
-      d.ghost.style.top = y + 'px';
-    } else {
-      const left = Math.max(half + 12, Math.min(innerWidth - half - 12, x));
-      const top = d.touch ? Math.max(half + 4, y - half - 52) : y;
-      d.ghost.style.transform = 'translate3d(' + (left - half) + 'px,' + (top - half) + 'px,0)';
-    }
-    if (d.over === over && (rule || d.tag.textContent)) return;
+    const left = Math.max(half + 12, Math.min(innerWidth - half - 12, x));
+    const top = d.touch ? Math.max(half + 4, y - half - 52) : y;
+    d.ghost.style.transform = 'translate3d(' + (left - half) + 'px,' + (top - half) + 'px,0)';
+    if (d.over === over && d.tag.textContent) return;
     clearTarget(d);
     d.over = over;
-    if (rule) {
-      over?.classList.add('over');
-      return;
-    }
     const to = over ? Number(over.dataset.i) : null;
     const blocked = to !== null && to !== d.i && !!game.state.grid[to].type;
     d.ghost.classList.toggle('invalid', blocked || !over);
@@ -4169,16 +4023,14 @@ td {
     if (!drag || (e && e.pointerId !== drag.id)) return;
     const d = drag;
     // Fast releases may cross the last cell boundary after the final pointermove.
-    if (!cancel && d.kind === 'unit') moveDrag(e);
+    if (!cancel) moveDrag(e);
     drag = null;
     if (!d.ghost && !cancel) return;
     d.ghost?.remove();
     d.el.style.opacity = '';
     clearTarget(d);
-    if (d.kind === 'unit') {
-      grid.classList.remove('dragging');
-      cells[d.i].classList.remove('source');
-    }
+    grid.classList.remove('dragging');
+    cells[d.i].classList.remove('source');
     const stop = (ev) => {
       if (ev.detail === 0 || (ev.pointerId !== undefined && ev.pointerId !== d.id)) return;
       ev.preventDefault();
@@ -4190,20 +4042,16 @@ td {
     // Escape can precede the actual pointer release by any amount of time.
     if (!cancel) setTimeout(off, 350);
     if (cancel || !d.over) return;
-    if (d.kind === 'rule') {
-      reorder(d.i, +d.over.dataset.pos);
-      return;
-    }
     const next = A.relocate(game.state, d.i, +d.over.dataset.i);
     if (next !== game.state) replaceBoard(next);
   }
   document.addEventListener('pointerup', (e) => endDrag(e, false));
   document.addEventListener('pointercancel', (e) => endDrag(e, true));
   document.addEventListener('lostpointercapture', (e) => {
-    if (e.target.closest?.('.cell,.grip')) endDrag(e, true);
+    if (e.target.closest?.('.cell')) endDrag(e, true);
   });
   grid.addEventListener('contextmenu', (e) => {
-    if (drag?.touch && drag.kind === 'unit') e.preventDefault();
+    if (drag?.touch) e.preventDefault();
   });
   window.addEventListener('blur', () => endDrag(null, true));
 
@@ -4213,26 +4061,6 @@ td {
     content.innerHTML = html;
     if (!dialog.open) dialog.showModal();
     dialog.scrollTop = 0;
-  }
-  function rankDialog(i) {
-    const rule = game.rules[i];
-    show(
-      rule.name,
-      '<p>' +
-        fullInfo[rule.id] +
-        '。請選擇新順位。</p><div class="row" id="ranks">' +
-        game.rules
-          .map((s, j) => '<button ' + (i === j ? 'class="primary"' : '') + '>' + (j + 1) + '</button>')
-          .join('') +
-        '</div>',
-    );
-    query('#ranks button').forEach(
-      (b, j) =>
-        (b.onclick = () => {
-          dialog.close();
-          reorder(i, j);
-        }),
-    );
   }
   function compare() {
     const p = preview;
@@ -4258,31 +4086,31 @@ td {
       return;
     }
     const hasGuard = p.candidates.some(c => blocked(c).length);
-    const order = [...p.active, ...Object.keys(prop).filter((id) => !p.active.includes(id))];
+    const columns = p.active;
     show(
       '候選落點 · ' + label[p.team] + ' T' + p.tankId,
       `<p>共 ${p.candidates.length} 格，${explanation(p)}</p>
-      <p class="hint">依當前策略排序，綠色是最佳落點。淺底是與它在前兩項啟用策略同分的格子。括號內的欄位未參與排序。</p>
-      ${hasGuard ? '<p class="hint pet-log">「覆蓋」包含虹寵擋下的目標。「嘲諷」只計實際受嘲諷的人數。</p>' : ''}
-      <table><thead><tr><th>落點</th>${order.map((id) => '<th>' + (!p.active.includes(id) ? '(' + short[id] + ')' : short[id]) + '</th>').join('')}${hasGuard ? '<th>抵擋</th><th>嘲諷</th>' : ''}</tr></thead>
-      <tbody>${p.candidates.map((b) => `<tr class="${b.idx === p.best.idx ? 'best' : p.ties.includes(b.idx) ? 'equal' : ''}"><td>${coord(b.idx)}</td>${order.map((id) => '<td>' + b[prop[id]] + '</td>').join('')}${hasGuard ? '<td>' + blocked(b).length + '</td><td>' + hits(b).length + '</td>' : ''}</tr>`).join('')}</tbody></table>
-      <p class="hint">前進以敵方底線為正方向。隊友及敵人距離均為與每一人的距離相加。所有策略同分時，按 A1 至 E1、A2 至 E2 的順序往下選格。</p>`,
+      <p class="hint">綠色是預計落點。淺底代表比到移動步數時仍同分。主目標優先取嘲諷者，否則取範圍內最近的敵人。</p>
+      ${hasGuard ? '<p class="hint pet-log">覆蓋包含虹寵能抵擋的目標，嘲諷只計實際受控人數。</p>' : ''}
+      <table><thead><tr><th>落點</th>${columns.map(id => '<th>' + short[id] + '</th>').join('')}<th>主目標</th>${hasGuard ? '<th>抵擋</th><th>嘲諷</th>' : ''}</tr></thead>
+      <tbody>${p.candidates.map(b => `<tr class="${b.idx === p.best.idx ? 'best' : p.ties.includes(b.idx) ? 'equal' : ''}"><td>${coord(b.idx)}</td>${columns.map(id => '<td>' + metric(b, id) + '</td>').join('')}<td>${coord(b.primary)}</td>${hasGuard ? '<td>' + blocked(b).length + '</td><td>' + hits(b).length + '</td>' : ''}</tr>`).join('')}</tbody></table>
+      <p class="hint">所有條件相同時，暫按 A1 至 E1、A2 至 E2 的順序往下選格。</p>`,
       true,
     );
   }
 
-  // Encode only formation + strategy settings. No player data or third-party service.
+  // Only the formation and side to move are shared.
   const storeKey = 'tank-move.v34.formations';
   const encode = () => window.TankForms.encode(game);
   function decode(text) {
     const f = window.TankForms.decode(text);
-    return f && newMatch(f.state, f.team, f.rules, f.classic);
+    return f && newMatch(f.state, f.team, f.classic);
   }
   function error(text) {
     $('error').textContent = text;
   }
   const errBox = '<div class="form-error" id="error" role="alert"></div>';
-  const scopeNote = '保存目前站位、角色、虹寵、行動方和策略。載入後重新開局，風舞重新選格，虹寵恢復一次防護。';
+  const scopeNote = '保存目前站位、角色、虹寵和行動方。載入後重新開局，風舞重新選格，虹寵恢復一次防護。';
   function readSlots() {
     try {
       const slots = JSON.parse(localStorage.getItem(storeKey) || '[]');
@@ -4324,7 +4152,7 @@ td {
     dialog.close();
     change(next);
     scrollToPanel('battlefield');
-    toast('已載入陣型與策略');
+    toast('已載入陣型');
   }
   function load() {
     const slots = readSlots();
@@ -4413,7 +4241,7 @@ td {
       <p>施法時，青綠旋風的「↑ +2」代表加速，橙色衝擊波的「嘲諷」代表受控，紫色「抵擋」代表虹寵生效。每次約 1.2 秒。開啟系統的減少動態效果可直接看結果。</p>
       <h3>2　速行風舞</h3>
       <p>點「速行風舞」再點普通英雄，可加入或取消風舞鬥士。每位鬥士戰前施放一次。切換隊伍和行動角色可以指定先後，預覽看完後按施放。所有戰前風舞完成才開始坦克行動。</p>
-      <p>風舞以施放者為中心，加速自己和三格菱形範圍內的隊友。自動選格先看能加速多少名隊友，人數相同時選步數最少的格子。原地已能加速最多人時，就在原地施放。人數和步數都相同的格子會標上綠圈，模擬器暫按格序選一格。點「選施放格」可另選位置試算。風舞不受坦克策略排序影響。</p>
+      <p>風舞以施放者為中心，加速自己和三格菱形範圍內的隊友。自動選格先看能加速多少名隊友，人數相同時選步數最少的格子。原地已能加速最多人時，就在原地施放。人數和步數都相同的格子會標上綠圈，模擬器暫按格序選一格。點「選施放格」可另選位置試算。</p>
       <p>基本移動力 4 步，先前受風舞加速才可走 6 步。施放後移動力 +2，持續 2 個自身回合，重複覆蓋暫按刷新計，不能疊至 8 步。「↑2」指剩餘回合。用行動角色選擇非坦克結算自己的回合，冷卻 1 回合後可再施放。普通施放會結算施放者本回合，戰前施放不扣回合。</p>
       <p>這裡只推演走位。速度提升可能改變實際出手先後，請自行指定次序。未計入裝備減冷卻、召喚物及其他技能。戰前施放沿用一般步數。示範陣型取自既有對戰，風舞落點由模擬器推算。</p>
       <h3>3　虹寵 · 一次防護</h3>
@@ -4422,13 +4250,13 @@ td {
       <p>試算沿用範圍內敵人數選格，結算時再扣除抵擋者。假設範圍內的嘲諷都觸發，只模擬開場防護，未計其他負面狀態或後續補盾。</p>
       <h3>4　坦克行動</h3>
       <p>選紅隊或藍隊，金框表示預計落點。上下左右 1 步，斜向 2 步。坦克可原地行動，或移到步數內的空格，落點 3 步內須有敵人。只計格距，不檢查途中阻擋。</p>
-      <p>坦克的綠圈表示前兩項啟用策略同分。預設先比嘲諷人數，再比步數。其餘策略可手動開啟。最後同分時由左至右逐行選擇，這個先後仍待驗證。舊版代碼保留固定 6 步，點「切換新版」可改用 4 步規則。</p>
-      <p>每次只動一個坦克，同隊依編號輪替。執行後預覽另一隊，也可改選同隊。沿用舊模型，受嘲諷的坦克須緊鄰嘲諷者，直到另一坦克覆蓋。</p>
+      <p>坦克依固定順序選格。綠圈表示比較到覆蓋人數和移動步數時仍同分。棋盤上的一般角色均為滿血，沒有替身，再比較與主目標的距離。仍同分時暫按由左至右、由上至下的格序選擇。舊版代碼保留固定 6 步，點「切換新版」可改用基本 4 步。</p>
+      <p>同隊坦克依編號輪替。受嘲諷者必須覆蓋嘲諷來源，優先選最靠近來源的落點。貼不到仍可在兩格或三格內出招。新嘲諷會覆蓋原來源，受控者自己的下一動結束後解除，跳過也算。</p>
       <p>按住有角色的整格即可拖曳，手機以指尖所在格為準。綠框可放置，紅框代表已有角色。放回原格、移出棋盤或按 Esc 取消。也可用「移動」先選角色再點空格。</p>
       <p>「GIF 圖」可將目前站位或原始開局匯出成動畫。預覽列出雙方的風舞及嘲諷順序。未配置風舞的隊伍可在預覽換人或取消暫配，不影響棋局。</p>
-      <p>點開紀錄可查當次策略分數。編輯站位會清除本局狀態。復原可退回編輯前，最多回看 120 次操作。</p>
-      <p>「回到開局」讓本局陣型重新開始，保留目前策略。「重置」還原首次開啟時的風舞示範、預設策略與顯示設定，並移除網址中的陣型碼。已儲存的陣型會保留，按「復原」可返回重置前。</p>
-      <p class="hint">鍵盤可用方向鍵選格，Enter 編輯，Ctrl / ⌘ + Z 復原，Shift + Ctrl / ⌘ + Z 重做。策略序號可用上下鍵調整。</p>`,
+      <p>點開紀錄可查當次選格依據。編輯站位會清除本局狀態。復原可退回編輯前，最多回看 120 次操作。</p>
+      <p>「回到開局」讓本局陣型重新開始。「重置」還原首次開啟時的風舞示範與顯示設定，並移除網址中的陣型碼。已儲存的陣型會保留，按「復原」可返回重置前。</p>
+      <p class="hint">鍵盤可用方向鍵選格，Enter 編輯，Ctrl / ⌘ + Z 復原，Shift + Ctrl / ⌘ + Z 重做。</p>`,
     );
   }
   function scrollToPanel(id) {
@@ -4451,7 +4279,7 @@ td {
     el.onclick = () => edit(i);
     el.onpointerdown = (e) => {
       const unit = el.querySelector('.actor');
-      if (unit) startDrag(e, 'unit', i, unit);
+      if (unit) startDrag(e, i, unit);
     };
     el.onfocus = () => cells.forEach((c, j) => (c.tabIndex = i === j ? 0 : -1));
     el.onkeydown = (e) => {
@@ -4482,13 +4310,12 @@ td {
   );
   query('[data-panel]').forEach((el) => (el.onclick = () => scrollToPanel(el.dataset.panel)));
   $('show-range').onchange = $('show-ties').onchange = () => refreshBoard();
-  $('rules-reset').onclick = () => change({ ...game, rules: A.defaultStrategies() });
   $('undo').onclick = () => travel(true);
   $('redo').onclick = () => travel(false);
   $('reset').onclick = resetSimulator;
   $('restore').onclick = () => {
-    change(newMatch(game.start, game.startTeam, game.rules, game.classic));
-    toast('已回到開局，沿用當前策略。');
+    change(newMatch(game.start, game.startTeam, game.classic));
+    toast('已回到開局。');
   };
   $('actor').onchange = () => {
     game = { ...game, site: null, focus: $('actor').value === '' ? null : Number($('actor').value) };
@@ -4497,10 +4324,10 @@ td {
   };
   $('modernize').onclick = () => {
     change({ ...game, classic: false });
-    toast('已切換為基本 4 步，保留目前策略。');
+    toast('已切換為基本 4 步。');
   };
-  $('clear').onclick = () => replaceBoard(A.emptyState(), 'red', game.rules, false);
-  $('seed').onclick = () => replaceBoard(A.initialState(), 'red', game.rules, false);
+  $('clear').onclick = () => replaceBoard(A.emptyState(), 'red', false);
+  $('seed').onclick = () => replaceBoard(A.initialState(), 'red', false);
   $('pet-demo').onclick = () => {
     change(newMatch(A.petExample()));
     setMode('move');
