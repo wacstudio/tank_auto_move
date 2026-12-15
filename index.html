@@ -1,471 +1,3315 @@
-<!DOCTYPE html>
-<html lang="zh-TW">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>坦克 AI 策略編輯器 (9x5) - V33 遠離敵人優先</title>
-    <script src="https://cdn.tailwindcss.com"></script>
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta name="theme-color" content="#f6f5ef" />
+    <title>坦克行動模擬器 · V35</title>
     <style>
-        .grid-cell {
-            aspect-ratio: 1 / 1;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            border: 1px solid #e5e7eb;
-            cursor: pointer;
-            transition: all 0.15s;
-            position: relative;
-            font-size: 0.7rem;
-            font-weight: bold;
-            overflow: visible;
-        }
-        .red-zone { background-color: rgba(254, 202, 202, 0.4); }
-        .blue-zone { background-color: rgba(191, 219, 254, 0.4); }
-        .middle-zone { background-color: #ffffff; }
-        .char-red { background-color: #ef4444; color: white; border-radius: 50%; width: 85%; height: 85%; z-index: 10; position: relative; cursor: grab; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1); }
-        .char-blue { background-color: #3b82f6; color: white; border-radius: 50%; width: 85%; height: 85%; z-index: 10; position: relative; cursor: grab; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1); }
-        .minion { border-radius: 20% !important; scale: 0.8; }
-        .tank-mark { border: 4px solid #fbbf24; box-shadow: 0 0 15px rgba(251, 191, 36, 0.6); font-size: 0.65rem; }
-        .action-badge { position: absolute; bottom: -4px; right: -4px; background: #1f2937; color: #fff; border-radius: 50%; width: 16px; height: 16px; font-size: 10px; display: flex; align-items: center; justify-content: center; border: 1.5px solid white; z-index: 25; }
-        .taunted-status::after { content: "💢"; position: absolute; top: -10px; right: -6px; font-size: 1.2rem; filter: drop-shadow(0 0 2px white); z-index: 30; }
-        .taunt-action-label { position: absolute; top: -16px; right: -16px; font-size: 10px; color: #fff; background: #dc2626; border-radius: 4px; padding: 0 4px; border: 1px solid white; z-index: 31; font-weight: 800; }
-        .ghost-trail { position: absolute; width: 70%; height: 70%; border-radius: 50%; border: 2px dashed rgba(0,0,0,0.2); background: rgba(255,255,255,0.4); display: flex; align-items: center; justify-content: center; font-size: 9px; color: rgba(0,0,0,0.4); pointer-events: none; }
-        .candidate-mark { position: absolute; width: 60%; height: 60%; border-radius: 50%; border: 3px dashed #10b981; background: rgba(16, 185, 129, 0.1); z-index: 4; pointer-events: none; }
-        .aoe-highlight { box-shadow: inset 0 0 0 4px rgba(245, 158, 11, 0.6), inset 0 0 20px rgba(245, 158, 11, 0.2) !important; z-index: 2; }
-        @keyframes pulse-aoe { 0% { opacity: 0.4; stroke-width: 2; } 50% { opacity: 0.8; stroke-width: 4; } 100% { opacity: 0.4; stroke-width: 2; } }
-        .aoe-diamond-svg { fill: rgba(245, 158, 11, 0.1); stroke: #f59e0b; stroke-dasharray: 8,4; filter: drop-shadow(0 0 8px rgba(245, 158, 11, 0.8)); animation: pulse-aoe 2.5s infinite ease-in-out; pointer-events: none; }
-        .drag-over { background-color: rgba(16, 185, 129, 0.2) !important; border: 2px solid #10b981; }
-        .btn-active { ring: 2px; ring-offset: 2px; ring-color: #374151; opacity: 1 !important; transform: scale(1.05); }
-        #trail-overlay, #aoe-overlay { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 5; }
-        .priority-item { cursor: move; }
-    </style>
-</head>
-<body class="bg-slate-50 min-h-screen p-4 flex flex-col items-center">
+* {
+  box-sizing: border-box;
+}
+:root {
+  color-scheme: light;
+  --ink: #253d39;
+  --muted: #63746d;
+  --line: #dde3da;
+  --green: #14755e;
+  --red: #c73e40;
+  --blue: #2661be;
+  --board-w: clamp(334px, calc((100svh - 208px) * 0.68), 474px);
+  font:
+    15px/1.5 'Segoe UI',
+    'PingFang TC',
+    'Microsoft JhengHei',
+    sans-serif;
+  color: var(--ink);
+  background: #f5f5ee;
+}
+body {
+  margin: 0;
+  min-height: 100svh;
+  background: radial-gradient(#c7d2bc70 0.85px, transparent 1px) 0 0/17px 17px;
+}
+button,
+input,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+button,
+label {
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+button {
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  font-weight: 700;
+  border-radius: 10px;
+  background: #fff;
+  border: 1px solid #d7ded5;
+  min-height: 39px;
+  padding: 6px 13px;
+  white-space: nowrap;
+  transition:
+    background-color 0.12s,
+    border-color 0.12s,
+    box-shadow 0.12s,
+    transform 0.12s;
+}
+button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+button:active:not(:disabled) {
+  transform: translateY(1px);
+}
+button:focus-visible,
+input:focus-visible,
+summary:focus-visible,
+textarea:focus-visible {
+  outline: 3px solid #188fc1;
+  outline-offset: 2px;
+  z-index: 8;
+}
+@media (hover: hover) {
+  button:enabled:hover {
+    background-color: #f5f8f3;
+    border-color: #aac5b9;
+  }
+}
+h1,
+h2,
+h3,
+p,
+ol {
+  margin: 0;
+}
+h1 {
+  font-size: 22px;
+  font-weight: 900;
+  letter-spacing: 0.025em;
+}
+h2 {
+  font-size: 17px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  line-height: 1.4;
+}
+h3 {
+  font-size: 15px;
+}
+.icon {
+  display: block;
+  flex-shrink: 0;
+  width: 18px;
+  height: 18px;
+}
+h2 > .icon {
+  width: 20px;
+  height: 20px;
+  color: var(--green);
+}
+.row,
+.row > span[data-icon] {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+header {
+  background: #fffefa;
+  border-bottom: 1px solid #dbe0d4;
+}
+.top,
+main {
+  width: min(1150px, 96%);
+  margin: auto;
+}
+.top {
+  justify-content: space-between;
+  height: 74px;
+}
+.brand {
+  gap: 11px;
+}
+#logo,
+#logo svg {
+  width: 42px;
+  height: 46px;
+}
+.version {
+  border: 1px solid #c6dcd1;
+  background: #e7f2eb;
+  color: #206e58;
+  font-weight: 800;
+  font-size: 12px;
+  border-radius: 7px;
+  padding: 2px 7px;
+  letter-spacing: 0.025em;
+}
+nav button {
+  font-size: 14px;
+}
+#share,
+.primary {
+  background: var(--green);
+  border-color: #125946;
+  color: white;
+  box-shadow: 0 2px 0 #0c503e;
+}
+#share:hover,
+.primary:hover {
+  background: #10624f;
+  border-color: #0a4e3d;
+}
+button.square {
+  width: 38px;
+  height: 38px;
+  min-height: 0;
+  padding: 0;
+}
+button.subtle,
+button.link {
+  color: var(--green);
+  font-size: 13px;
+  min-height: 29px;
+  padding: 2px 4px;
+  gap: 5px;
+  background: transparent;
+  border-color: transparent;
+}
+button.link:hover,
+button.subtle:hover {
+  background: #eff6ef;
+  border-color: transparent;
+}
+.link .icon {
+  width: 16px;
+  height: 16px;
+}
+button.square.subtle {
+  color: var(--muted);
+  width: 30px;
+  height: 29px;
+}
+main {
+  display: grid;
+  grid-template-columns: minmax(290px, 318px) minmax(320px, var(--board-w)) minmax(290px, 318px);
+  justify-content: center;
+  gap: clamp(18px, 2.1vw, 30px);
+  align-items: start;
+  padding: 28px 0 24px;
+}
+aside {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  min-width: 0;
+}
+section,
+dialog {
+  background: #fffefa;
+  border: 1px solid #d8dfd3;
+  border-radius: 18px;
+  box-shadow:
+    0 3px 0 #2338230a,
+    0 6px 20px #373d2010;
+  padding: 20px;
+}
+.heading {
+  justify-content: space-between;
+  margin-bottom: 15px;
+}
+.hint {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.65;
+}
+.tools {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 9px;
+}
+.tools button {
+  min-height: 43px;
+  padding: 5px 7px;
+  background: #fff;
+  font-size: 14px;
+}
+.tools [data-mode='wind'], #demo {
+  color: #08765d;
+}
+.tools [aria-pressed='true'],
+.tools button[aria-pressed='true']:hover {
+  background: #e3f3eb;
+  color: #12634e;
+  border-color: #1b8569;
+  box-shadow: inset 0 0 0 1px #1b8569;
+}
+.tools [data-mode='red'] {
+  color: var(--red);
+}
+.tools [data-mode='blue'] {
+  color: var(--blue);
+}
+.tools .piece,
+.teams .piece {
+  width: 30px;
+  height: 30px;
+  pointer-events: none;
+}
+.tools [data-mode='tank'] .piece {
+  width: 28px;
+  height: 28px;
+}
+#hint {
+  margin: 10px 0 14px;
+}
+.small-btns {
+  border-top: 1px solid var(--line);
+  padding-top: 13px;
+  justify-content: space-between;
+}
+.small-btns button {
+  min-height: 30px;
+  font-size: 13px;
+  background: transparent;
+  border: 0;
+  color: #52665e;
+  padding: 2px 3px;
+}
+.small-btns button:hover {
+  color: #145e4b;
+}
+#clear:hover {
+  color: var(--red);
+}
+.small-btns svg {
+  width: 16px;
+  height: 16px;
+}
+#priorities {
+  display: grid;
+  list-style: none;
+  padding: 0;
+  gap: 7px;
+  margin-bottom: 11px;
+}
+.rule {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 10px 4px 3px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  height: 47px;
+  background: white;
+  position: relative;
+  user-select: none;
+}
+.rule.off {
+  background: #f6f7f3;
+  color: #69766e;
+}
+.rule button {
+  padding: 0;
+  background: none;
+  border: 0;
+  gap: 3px;
+  min-height: 34px;
+  cursor: grab;
+  touch-action: none;
+}
+.rule button svg {
+  color: #95a49c;
+  flex-shrink: 0;
+}
+.rank {
+  width: 23px;
+  height: 23px;
+  display: grid;
+  place-items: center;
+  background: #e3f0e9;
+  color: var(--green);
+  font-size: 13px;
+  border-radius: 6px;
+}
+.off .rank {
+  background: #e7ebe6;
+  color: #586963;
+}
+.rule label {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 700;
+  min-height: 36px;
+}
+.rule.chosen {
+  opacity: 0.55;
+}
+.rule.over {
+  border-color: var(--green);
+  box-shadow: 0 -2px 0 var(--green);
+}
+.rule input {
+  appearance: none;
+  margin: 0;
+  border: 0;
+  width: 32px;
+  height: 19px;
+  border-radius: 20px;
+  background: #b9c3bf;
+  cursor: pointer;
+  padding: 3px;
+}
+.rule input:checked {
+  background: var(--green);
+}
+.rule input:before {
+  content: '';
+  display: block;
+  border-radius: 50%;
+  background: white;
+  width: 13px;
+  height: 13px;
+  box-shadow: 0 1px 2px #1025163d;
+  transition: transform 0.15s;
+}
+.rule input:checked:before {
+  transform: translateX(13px);
+}
+.center {
+  min-width: 0;
+  position: relative;
+}
+.board-header {
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+.board-header .row {
+  gap: 6px;
+}
+.board-header button {
+  height: 35px;
+  min-height: 35px;
+  width: auto;
+  padding: 5px 10px;
+  background: #fffefa;
+  font-size: 13px;
+}
+.board-header .square {
+  width: 35px;
+  height: 35px;
+}
+.step {
+  font-weight: 800;
+  font-size: 15px;
+}
+.step span[data-icon] {
+  gap: 5px;
+}
+.step b {
+  font-size: 21px;
+  color: #115d4f;
+  font-variant-numeric: tabular-nums;
+}
+.step svg {
+  color: var(--green);
+  margin-right: 3px;
+  fill: #c6e6d7;
+}
+#battlefield {
+  isolation: isolate;
+  position: relative;
+  aspect-ratio: 680/1000;
+  width: 100%;
+  overflow: hidden;
+  border-radius: 19px;
+  container-type: inline-size;
+  background: #aaca73;
+  box-shadow:
+    0 0 0 4px #35573f,
+    0 6px 0 4px #243f32,
+    0 12px 17px #23382129;
+  user-select: none;
+  -webkit-user-select: none;
+}
+#land,
+#land svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+#land:after {
+  content: '';
+  inset: 0;
+  position: absolute;
+  box-shadow: inset 0 0 22px 3px #29431f80;
+}
+#rows,
+#cols {
+  display: grid;
+  position: absolute;
+  place-items: center;
+  color: white;
+  font-size: clamp(12px, 3.35cqw, 17px);
+  font-weight: 900;
+  text-shadow:
+    0 2px 2px #263d25,
+    1px 0 2px #263d25,
+    -1px 0 2px #263d25;
+  line-height: 1;
+}
+#rows {
+  height: 90%;
+  left: 4%;
+  top: 5%;
+  width: 8%;
+  grid-template-rows: repeat(9, 1fr);
+}
+#cols {
+  width: 73.529412%;
+  left: 13.235294%;
+  top: 0;
+  height: 5%;
+  grid-template-columns: repeat(5, 1fr);
+}
+#board,
+#routes {
+  position: absolute;
+  top: 5%;
+  left: 13.235294%;
+  width: 73.529412%;
+  height: 90%;
+  overflow: visible;
+}
+#routes {
+  pointer-events: none;
+  z-index: 3;
+}
+#board {
+  display: grid;
+  grid-template: repeat(9, minmax(0, 1fr)) / repeat(5, minmax(0, 1fr));
+}
+.cell {
+  display: grid;
+  place-items: center;
+  place-content: stretch;
+  position: relative;
+  padding: 0;
+  min-width: 0;
+  min-height: 0;
+  border: 0;
+  border-radius: 0;
+  background: #fff4bf79;
+  box-shadow: inset 0 0 0 0.65px #5a6d3f84;
+  transition: none;
+}
+.cell:nth-child(even) {
+  background: #fff8c349;
+}
+.cell.water {
+  background: #b1ecff1a;
+}
+.cell:nth-child(1) {
+  border-top-left-radius: 6px;
+}
+.cell:nth-child(5) {
+  border-top-right-radius: 6px;
+}
+.cell:nth-child(41) {
+  border-bottom-left-radius: 6px;
+}
+.cell:nth-child(45) {
+  border-bottom-right-radius: 6px;
+}
+.cell:enabled:hover {
+  background-color: #fff9c59c;
+}
+.cell:enabled:active {
+  transform: none;
+}
+.cell.in-range:before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: #fff7a638;
+  border: 0 dashed #b47512;
+  border-width: var(--edges);
+}
+.cell.tied:after {
+  content: '';
+  position: absolute;
+  width: 54%;
+  aspect-ratio: 1;
+  border: 2.5px dashed #0a7459;
+  box-shadow: 0 0 0 1.5px #fff8;
+  border-radius: 50%;
+  background: #26d99433;
+}
+.cell.pick,
+.cell.drop {
+  background: #fef1aacc;
+  box-shadow: inset 0 0 0 3px #21755f;
+}
+.cell.redarea {
+  background: #ffb1a98c;
+}
+.cell.bluearea {
+  background: #b3cfff9c;
+}
+.actor {
+  position: absolute;
+  inset: 1%;
+  z-index: 4;
+  cursor: grab;
+  touch-action: none;
+  display: grid;
+  place-items: center;
+}
+.actor .piece {
+  width: 98%;
+  pointer-events: none;
+  filter: drop-shadow(0 1px 0 #fffb);
+}
+.actor .heavy {
+  width: 108%;
+  max-width: 108%;
+  position: absolute;
+  top: -9%;
+}
+.teamid {
+  position: absolute;
+  background: #542e30;
+  color: white;
+  font:
+    bold 2.6cqw/1.05 'Segoe UI',
+    sans-serif;
+  padding: 1px 5px 2px;
+  border-radius: 5px;
+  bottom: 1%;
+  border: 1px solid #ffe7a3;
+  letter-spacing: 0.02em;
+}
+.blue .teamid {
+  background: #1b3966;
+}
+.actor .anger {
+  position: absolute;
+  right: -7%;
+  top: -5%;
+  height: 4.4cqw;
+  width: 4.4cqw;
+  display: grid;
+  place-items: center;
+  background: #b72929;
+  color: white;
+  border: 1px solid #fff1c2;
+  border-radius: 50%;
+  font:
+    900 2.7cqw/1 'Segoe UI',
+    sans-serif;
+}
+.actor .badge {
+  position: absolute;
+  left: -2%;
+  bottom: 0;
+  height: 4cqw;
+  min-width: 4cqw;
+  padding: 1px;
+  border-radius: 6px;
+  background: #202c32;
+  color: #fff;
+  font-size: 2.5cqw;
+}
+.cell.landing {
+  background-color: #ffd85a8a;
+}
+.reticle {
+  position: absolute;
+  inset: 6%;
+  pointer-events: none;
+  z-index: 4;
+  border-radius: 18%;
+  box-shadow:
+    inset 0 0 0 0.7cqw #ffcc33,
+    0 0 0 0.42cqw #945216,
+    inset 0 0 0 1cqw #a9680d;
+}
+.reticle:not(.stay):after {
+  content: '';
+  position: absolute;
+  inset: 32%;
+  background: #ffce31;
+  border: 2px solid #874806;
+  transform: rotate(45deg);
+  border-radius: 20%;
+}
+.legend {
+  justify-content: center;
+  gap: 19px;
+  margin-top: 21px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #465e55;
+}
+.legend span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.legend i {
+  width: 14px;
+  height: 14px;
+  display: inline-grid;
+  place-items: center;
+}
+.target {
+  background: #ffe47d;
+  border: 2px solid #b66f1b;
+  border-radius: 4px;
+}
+.ring {
+  border-radius: 50%;
+  border: 2px dashed #168666;
+}
+.angered {
+  background: #bc3834;
+  border-radius: 50%;
+}
+.angered:after {
+  content: '!';
+  font: bold 11px/1 Arial;
+  color: white;
+}
+.teams {
+  display: flex;
+  padding: 4px;
+  background: #f1f2ec;
+  gap: 4px;
+  border-radius: 12px;
+}
+.teams button {
+  flex: 1;
+  font-size: 14px;
+  background: transparent;
+  min-width: 0;
+  padding: 4px 7px;
+  border: 1px solid transparent;
+  min-height: 39px;
+  gap: 5px;
+  color: #52625c;
+}
+.teams [data-team='red'][aria-pressed='true'] {
+  color: #af3431;
+  background: #fff0eb;
+  border-color: #f19c8f;
+  box-shadow: 0 1px 3px #73322217;
+}
+.teams [data-team='blue'][aria-pressed='true'] {
+  color: #2457ac;
+  background: #e9f2ff;
+  border-color: #95baf1;
+  box-shadow: 0 1px 3px #16357517;
+}
+#summary {
+  margin: 13px 0 16px;
+  min-height: 116px;
+}
+.metrics {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  row-gap: 10px;
+}
+.metric {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  justify-content: space-between;
+  font-size: 14px;
+}
+.metric span {
+  color: var(--muted);
+  font-size: 13px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.metric span > svg {
+  width: 16px;
+  color: #75857b;
+}
+.metric:first-child {
+  grid-column: span 2;
+  border-bottom: 1px dashed #d4ddd3;
+  padding-bottom: 10px;
+}
+.metric:last-child {
+  padding-left: 13px;
+  border-left: 1px solid var(--line);
+}
+.metric:nth-child(2) {
+  padding-right: 13px;
+}
+.metric b {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  white-space: nowrap;
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+}
+.metric b strong {
+  color: var(--green);
+  font-weight: 800;
+}
+.metric b svg {
+  width: 18px;
+  color: #728278;
+}
+#why {
+  font-size: 13px;
+  background: #f1f4ed;
+  color: #476052;
+  border-radius: 9px;
+  padding: 8px 10px;
+  margin-top: 12px;
+  line-height: 1.55;
+}
+#act {
+  width: 100%;
+  color: #fff;
+  font-size: 16px;
+  letter-spacing: 0.02em;
+  background: #d94441;
+  min-height: 46px;
+  border: 1px solid #bf3638;
+  box-shadow: 0 3px 0 #a73530;
+}
+#act.blue {
+  background: #316ed5;
+  border-color: #1e59bf;
+  box-shadow: 0 3px 0 #214891;
+}
+#act:hover {
+  filter: brightness(1.06);
+}
+.checks {
+  justify-content: space-around;
+  margin-top: 17px;
+  gap: 5px;
+}
+.checks label {
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: #4c6258;
+}
+.checks input[type='checkbox'] {
+  accent-color: var(--green);
+  margin: 0;
+  width: 16px;
+  height: 16px;
+  cursor: pointer;
+}
+#record-count {
+  font-size: 13px;
+  color: var(--muted);
+}
+#records {
+  max-height: 256px;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.empty {
+  min-height: 134px;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  color: #748479;
+  font-size: 13px;
+  gap: 6px;
+  text-align: center;
+}
+.empty svg {
+  width: 64px;
+  height: 58px;
+  margin-bottom: 6px;
+}
+.empty b {
+  font-size: 15px;
+  color: #536a5f;
+}
+.entry {
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+}
+.entry:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+.entry summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  font-size: 13px;
+  list-style: none;
+}
+.entry summary:after {
+  content: '⌄';
+  margin-left: auto;
+  font-weight: 800;
+  color: #68766e;
+}
+.entry[open] summary:after {
+  transform: rotate(180deg);
+}
+.entry strong.red {
+  color: var(--red);
+}
+.entry strong.blue {
+  color: var(--blue);
+}
+.entry .piece {
+  width: 27px;
+}
+.entry .hint {
+  margin: 5px 0 0 34px;
+}
+.entry .meta {
+  font-size: 12px;
+  color: #617569;
+  padding: 7px 8px;
+  margin-top: 6px;
+  background: #f2f5ed;
+  border-radius: 6px;
+}
+#toast {
+  position: fixed;
+  bottom: 24px;
+  left: 50%;
+  z-index: 99;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: 92vw;
+  border-radius: 10px;
+  background: #243d36;
+  color: white;
+  font-size: 14px;
+  padding: 11px 18px;
+  pointer-events: none;
+  box-shadow: 0 5px 20px #101d1826;
+}
+#toast:empty,
+.mobile-dock,
+[hidden] {
+  display: none !important;
+}
+dialog {
+  width: min(450px, 94vw);
+  max-height: 86svh;
+  margin: auto;
+  padding: 22px;
+  color: var(--ink);
+}
+dialog::backdrop {
+  background: #1a332d65;
+  backdrop-filter: blur(4px);
+}
+dialog.wide {
+  width: min(590px, 95vw);
+}
+#content {
+  display: grid;
+  gap: 13px;
+}
+#content .row {
+  justify-content: space-between;
+}
+#content label {
+  font-weight: 700;
+}
+#content input,
+#content textarea {
+  width: 100%;
+  border: 1px solid #c9d3cb;
+  border-radius: 8px;
+  padding: 10px;
+  font-size: 16px;
+}
+#content textarea {
+  resize: vertical;
+  font-size: 14px;
+  min-height: 85px;
+}
+#content button {
+  white-space: normal;
+}
+#content .slot {
+  flex: 1;
+  justify-content: flex-start;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+#content .form-error {
+  font-size: 14px;
+  color: #b93233;
+}
+table {
+  border-collapse: collapse;
+  text-align: center;
+  width: 100%;
+  font-size: 14px;
+}
+th {
+  background: #edf3eb;
+  font-size: 13px;
+  padding: 6px 2px;
+}
+td {
+  padding: 9px 2px;
+  border-bottom: 1px solid var(--line);
+}
+.best {
+  color: #12654f;
+  font-weight: 800;
+  background: #e1f2e7;
+}
+.equal {
+  background: #f0f6ed;
+}
+.floating {
+  position: fixed;
+  pointer-events: none;
+  z-index: 100;
+  transform: translate(-50%, -50%);
+  opacity: 0.97;
+  box-shadow: 0 5px 12px #2537272b;
+}
+.floating.actor {
+  height: auto;
+  inset: auto;
+  aspect-ratio: 1;
+  box-shadow: none;
+}
+@media (min-width: 981px) and (max-height: 820px) {
+  .top {
+    height: 61px;
+  }
+  main {
+    padding-top: 18px;
+  }
+  section {
+    padding: 15px 17px;
+  }
+  aside {
+    gap: 14px;
+  }
+  .heading {
+    margin-bottom: 10px;
+  }
+  .rule {
+    height: 42px;
+  }
+  #priorities {
+    gap: 5px;
+    margin-bottom: 7px;
+  }
+  .tools button {
+    min-height: 38px;
+  }
+  #hint {
+    margin: 8px 0;
+  }
+  .small-btns {
+    padding-top: 7px;
+  }
+  #records {
+    max-height: 184px;
+  }
+  .legend {
+    margin-top: 17px;
+  }
+}
+@media (max-width: 1080px) and (min-width: 981px) {
+  main {
+    gap: 17px;
+    grid-template-columns: 280px 1fr 280px;
+  }
+  section {
+    padding: 15px;
+  }
+  .rule label {
+    font-size: 13px;
+  }
+}
+@media (max-width: 980px) {
+  .top {
+    width: min(640px, 95%);
+    height: 60px;
+  }
+  .brand {
+    gap: 7px;
+  }
+  #logo,
+  #logo svg {
+    width: 34px;
+    height: 38px;
+  }
+  h1 {
+    font-size: 18px;
+  }
+  .version {
+    font-size: 10px;
+    padding: 2px 4px;
+  }
+  .top nav {
+    gap: 6px;
+  }
+  .top nav button {
+    font-size: 0;
+    width: 35px;
+    min-height: 35px;
+    height: 35px;
+    padding: 0;
+    gap: 0;
+  }
+  main {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    width: min(95%, 480px);
+    gap: 17px;
+    padding: 14px 0 40px;
+  }
+  .center {
+    order: 0;
+    width: min(96%, max(275px, calc((100svh - 352px) * 0.68)));
+    align-self: center;
+  }
+  .board-header {
+    margin-bottom: 10px;
+  }
+  .board-header button {
+    height: 34px;
+  }
+  .legend {
+    margin-top: 17px;
+    font-size: 12px;
+  }
+  .right,
+  .left {
+    display: contents;
+  }
+  section {
+    padding: 16px;
+    border-radius: 15px;
+  }
+  #sim-panel {
+    order: 1;
+  }
+  #edit-panel {
+    order: 2;
+  }
+  #rules-panel {
+    order: 3;
+  }
+  #history-panel {
+    order: 4;
+  }
+  .mobile-dock:not([hidden]) {
+    display: flex !important;
+    order: 5;
+    position: sticky;
+    bottom: max(7px, env(safe-area-inset-bottom));
+    align-self: center;
+    overflow: hidden;
+    max-width: 100%;
+    z-index: 14;
+    box-shadow: 0 3px 16px #0e2f2730;
+    border-radius: 14px;
+    background: #193e35;
+    padding: 3px 5px;
+  }
+  .mobile-dock button {
+    flex: 1;
+    border: 0;
+    background: transparent;
+    color: #fff;
+    padding: 0 13px;
+    font-size: 13px;
+    gap: 5px;
+  }
+  .mobile-dock button:hover {
+    background: #285448;
+  }
+  .mobile-dock .icon {
+    width: 16px;
+  }
+  .heading {
+    margin-bottom: 9px;
+  }
+  #sim-panel {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    padding: 12px 14px;
+  }
+  #sim-panel .heading,
+  #summary,
+  .checks {
+    grid-column: 1/-1;
+    margin: 0;
+  }
+  #summary {
+    min-height: 0;
+    grid-row: 3;
+  }
+  .teams {
+    grid-column: 1;
+    grid-row: 2;
+    padding: 2px;
+    gap: 1px;
+  }
+  .teams button {
+    font-size: 13px;
+    gap: 2px;
+    padding: 2px;
+    min-height: 36px;
+  }
+  .teams .piece {
+    display: none;
+  }
+  #act {
+    grid-column: 2;
+    grid-row: 2;
+    font-size: 14px;
+    min-height: 39px;
+    padding: 3px 5px;
+  }
+  #why {
+    margin-top: 9px;
+  }
+  .metrics {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .metric:first-child {
+    padding: 0;
+    border: 0;
+  }
+  .metric:nth-child(2),
+  .metric:last-child {
+    padding: 0;
+    border: 0;
+  }
+  .metric b {
+    font-size: 14px;
+    gap: 3px;
+  }
+  .metric span {
+    font-size: 12px;
+  }
+  .metric span svg {
+    display: none;
+  }
+  .checks {
+    padding: 5px 0;
+  }
+  .metric:first-child span {
+    display: none;
+  }
+  .empty {
+    min-height: 92px;
+  }
+  #toast {
+    bottom: 68px;
+  }
+}
+@media (max-width: 385px) {
+  .mobile-dock button {
+    padding: 0 9px;
+  }
+  .version {
+    display: none;
+  }
+  h1 {
+    font-size: 16px;
+  }
+  .teams button {
+    font-size: 12px;
+  }
+  .rule label {
+    font-size: 13px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}
 
-    <div class="max-w-6xl w-full bg-white rounded-2xl shadow-2xl p-6 border border-slate-200">
-        <h1 class="text-2xl font-black mb-6 text-slate-800 text-center tracking-tight">坦克 AI 策略編輯器 V33</h1>
-        
-        <div class="grid grid-cols-1 lg:grid-cols-12 gap-8">
-            <!-- 左側：策略設定與控制 -->
-            <div class="lg:col-span-4 space-y-4">
-                
-                <div class="p-4 border border-slate-200 rounded-xl bg-slate-50 shadow-sm">
-                    <h2 class="font-bold mb-3 text-xs text-slate-500 uppercase tracking-widest flex justify-between items-center">
-                        <span>AI 優先權策略排序</span>
-                        <span class="text-[9px] text-slate-400 normal-case italic">拖動以修改</span>
-                    </h2>
-                    <div id="priority-list" class="space-y-2"></div>
-                </div>
+#ranks button {
+  min-width: 0;
+  padding-inline: 0;
+  flex: 1;
+}
+#saved {
+  display: grid;
+  gap: 7px;
+}
+#saved .slot {
+  white-space: normal;
+}
+#saved .square {
+  flex-shrink: 0;
+}
+#content .form-error:empty {
+  display: none;
+}
+.floating .teamid {
+  font-size: 15px;
+}
+.floating .badge,
+.floating .anger,
+.floating .buff {
+  display: none;
+}
+@media (min-width: 981px) and (max-width: 1080px) {
+  .center {
+    width: min(100%, var(--board-w));
+    justify-self: center;
+  }
+}
+@media (min-width: 720px) and (max-width: 980px) {
+  .top {
+    width: 94%;
+    height: 67px;
+  }
+  main {
+    width: 94%;
+    display: grid;
+    grid-template-columns: minmax(336px, 425px) minmax(305px, 340px);
+    gap: 20px;
+    padding: 23px 0;
+    justify-content: center;
+  }
+  .center {
+    grid-area: 1/1/3/2;
+    align-self: start;
+    justify-self: center;
+    width: 97%;
+    position: sticky;
+    top: 18px;
+  }
+  #sim-panel {
+    grid-area: 1/2;
+  }
+  #edit-panel {
+    grid-area: 2/2;
+  }
+  #rules-panel {
+    grid-area: 3/2;
+  }
+  #history-panel {
+    grid-area: 3/1;
+  }
+  main .mobile-dock:not([hidden]) {
+    display: none !important;
+  }
+}
+@media (max-width: 719px) {
+  .mobile-dock:not([hidden]) {
+    margin: 0 auto;
+    width: 100%;
+    max-width: 420px;
+  }
+  .mobile-dock button {
+    padding-inline: 4px;
+  }
+  .metric b,
+  .metric span {
+    white-space: nowrap;
+  }
+  #content table {
+    font-size: 13px;
+  }
+  #content th {
+    font-size: 12px;
+  }
+  #content .hint {
+    font-size: 13px;
+  }
+  #box {
+    padding: 16px;
+  }
+}
+@media (max-width: 719px) and (max-height: 745px) {
+  .top {
+    height: 52px;
+  }
+  .center {
+    width: min(97%, max(247px, calc((100svh - 303px) * 0.68)));
+  }
+  main {
+    padding-top: 8px;
+    gap: 10px;
+  }
+  .board-header {
+    margin-bottom: 7px;
+  }
+  .board-header button {
+    font-size: 12px;
+    padding: 3px 6px;
+  }
+  .legend {
+    margin-top: 13px;
+  }
+  #sim-panel {
+    gap: 6px;
+    padding: 9px 12px;
+  }
+  #sim-panel .heading {
+    min-height: 22px;
+  }
+  #sim-panel .heading button {
+    min-height: 25px;
+  }
+}
 
-                <div class="p-4 border border-slate-200 rounded-xl bg-white shadow-sm space-y-3">
-                    <div class="flex gap-2">
-                        <div class="flex-1 flex flex-col">
-                            <button onclick="moveRed()" class="py-2.5 bg-red-600 text-white rounded-lg font-black hover:bg-red-700 shadow-md">紅隊行動</button>
-                            <span id="turn-red-indicator" class="text-center text-[10px] text-red-600 font-bold mt-1">下一動: T1</span>
-                        </div>
-                        <div class="flex-1 flex flex-col">
-                            <button onclick="moveBlue()" class="py-2.5 bg-blue-600 text-white rounded-lg font-black hover:bg-blue-700 shadow-md">藍隊行動</button>
-                            <span id="turn-blue-indicator" class="text-center text-[10px] text-blue-600 font-bold mt-1">下一動: T1</span>
-                        </div>
-                    </div>
-                    
-                    <div class="flex items-center justify-between px-3 py-2 bg-slate-50 rounded-lg border border-slate-200 shadow-inner">
-                        <label class="text-[11px] font-bold text-slate-600">測試模式顯示候選位</label>
-                        <input type="checkbox" id="toggle-test" checked onchange="handleUIRefresh()" class="w-4 h-4 accent-emerald-500">
-                    </div>
+/* A mint outline separates wind coverage from the gold taunt outline. */
+[hidden] { display: none !important; }
+#actor-row, #modernize {
+  margin: 11px 0 0;
+  grid-column: 1/-1;
+  color: #165948;
+  width: 100%;
+  font-size: 13px;
+}
+#actor-row {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  font-weight: 600;
+}
+#actor-row select {
+  min-width: 0;
+  flex: 1;
+  font: inherit;
+  color: inherit;
+  border: 1px solid #96c4b0;
+  border-radius: 8px;
+  padding: 6px 5px;
+  background-color: #edf8f0;
+  cursor: pointer;
+}
+#act.wind {
+  background: #127760;
+  border-color: #126754;
+  box-shadow: 0 3px 0 #0e483d;
+}
+.wind-metrics, .forecast div {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 5px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.wind-metrics b:first-child { font-size: 16px; }
+.wind-metrics b:last-child { color: var(--green); }
+.wind-metrics span, .forecast span { color: #5e7269; }
+.forecast {
+  margin-top: 11px;
+  border-top: 1px dashed #cadace;
+  padding-top: 8px;
+  font-size: 13px;
+}
+.forecast div { margin-top: 3px; }
+.forecast div:last-child strong, .buff-line { color: #097157; }
+.buff-line {
+  font-size: 13px;
+  font-weight: 700;
+  margin-bottom: 8px;
+}
+.actor .buff, .legend i.boost {
+  display: grid;
+  place-items: center;
+  color: #fff;
+  background: #077153;
+  border: 1px solid #cbffe4;
+  border-radius: 6px;
+  line-height: 1.15;
+  font-weight: 800;
+}
+.legend i.boost { width: 20px; height: 16px; }
+.legend i.boost::after { content: '+2'; font: 800 10px/1 'Segoe UI',sans-serif; }
+.actor .buff {
+  position: absolute;
+  top: -2%;
+  left: -4%;
+  font-size: clamp(10px, 2.8cqw, 14px);
+  padding: 1px 3px;
+  box-shadow: 0 1px 2px #001b174d;
+}
+.actor .buff.prospect { background: #095949; }
+.wind-preview .cell.in-range::before {
+  background: #52e5c036;
+  border-color: #136e59;
+}
+.wind-preview .cell.landing { background: #5ae5b57a; }
+.wind-preview .reticle {
+  box-shadow: inset 0 0 0 0.7cqw #86ffce, 0 0 0 .42cqw #165445, inset 0 0 0 1cqw #097359;
+}
+.wind-preview .reticle:not(.stay)::after,
+.center:has(.wind-preview) .target { background: #7bffc7; border-color: #06563e; }
+.affected .piece { filter: drop-shadow(0 0 3px #d5ffdf) drop-shadow(0 0 2px #0d9659); }
+.entry .piece { flex-shrink: 0; }
+.entry summary { gap: 6px; }
+.entry strong { white-space: nowrap; }
+.site { min-height: 32px; padding: 3px 11px; color: #10654e; }
+.best .site { background: var(--green); border-color: var(--green); color: #fff; }
+#auto-site { margin-block: 0 12px; }
+#turn-label { white-space: nowrap; }
+@media (min-width: 981px) {
+  .center { position: sticky; top: 14px; }
+}
+@media (max-width: 719px) {
+  #actor-row, #modernize { margin: 0; }
+  #sim-panel { scroll-margin-bottom: 72px; }
+  #sim-panel .heading { margin-bottom: 0; }
+  .center { width: min(96%, max(260px, calc((100svh - 410px) * .68))); }
+  .cell .actor .buff { top: 0; left: -3%; }
+  .teamid { font-size: max(9px, 2.6cqw); padding-inline: 3px; }
+  .mobile-dock:not([hidden]) { bottom: max(5px, env(safe-area-inset-bottom)); }
+  #summary { grid-row: auto; }
+  #actor-row select { font-size: 16px; padding: 3px 6px; }
+  .forecast { margin-top: 6px; padding-top: 5px; }
+  .forecast div { margin-top: 1px; }
+  .legend { gap: 12px; }
+  .wind-metrics b:first-child { font-size: 14px; }
+  .board-header .step { font-size: 13px; }
+  .board-header .step .icon { display: none; }
+}
+#quick-act { display: none; }
+@media (min-width:720px) and (max-width:980px) {
+  #actor-row, #modernize { margin-top: 0; }
+  #summary { grid-row: auto; }
+}
+@media (max-width: 719px) and (max-height: 780px) {
+  #quick-act { display: flex; background: #ffe393; color: #273e32; }
+  .mobile-dock button { gap: 3px; font-size: 13px; }
+  .mobile-dock button .icon { width: 14px; }
+  .legend { width: 116%; margin-left: -8%; gap: 9px; white-space: nowrap; }
+  .legend span { gap: 4px; }
+}
+@media (max-width:719px) and (max-height: 740px) {
+  .center { width: min(96%, max(232px, calc((100svh - 352px) * .68))); }
+  .board-header .row { gap: 3px; }
+  .board-header .square { width: 30px; }
+  .board-header #restore { padding-inline: 5px; }
+}
 
-                    <div class="grid grid-cols-2 gap-2">
-                        <button onclick="setupMinimalTest()" class="py-2 bg-amber-500 text-white rounded-lg font-bold text-[10px] hover:bg-amber-600 shadow-sm">重置預設陣型 (1T3P)</button>
-                        <button onclick="restorePositions()" class="py-2 bg-slate-600 text-white rounded-lg font-bold text-[10px] hover:bg-slate-700">還原初始狀態</button>
-                    </div>
-                    <button onclick="resetGrid()" class="w-full py-2 border border-slate-300 rounded-lg text-slate-500 text-[11px] font-medium hover:bg-slate-50">全部重置地圖</button>
-                </div>
-
-                <div id="log" class="p-4 border border-slate-800 rounded-xl bg-slate-900 text-emerald-400 font-mono text-[10px] h-32 overflow-y-auto shadow-inner leading-relaxed">
-                    V33：新增優先權5「遠離敵人優先」。
-                </div>
-            </div>
-
-            <!-- 右側：地圖展示 -->
-            <div class="lg:col-span-8 flex flex-col items-center">
-                <div class="mb-4 flex gap-4 bg-white p-2 rounded-lg border border-slate-200 shadow-sm text-[10px] font-bold">
-                    <span>配置模式：</span>
-                    <button onclick="setMode('red')" id="btn-red" class="px-2 py-1 bg-red-100 text-red-600 rounded btn-active border border-red-200">紅英雄</button>
-                    <button onclick="setMode('blue')" id="btn-blue" class="px-2 py-1 bg-blue-100 text-blue-600 rounded opacity-50 border border-blue-200">藍英雄</button>
-                    <button onclick="setMode('tank')" id="btn-tank" class="px-2 py-1 bg-yellow-100 text-amber-600 rounded opacity-50 border border-amber-200">設為坦克</button>
-                </div>
-
-                <div id="grid-wrapper" class="relative inline-grid grid-cols-5 gap-1 p-2 bg-slate-200 rounded-xl shadow-inner w-full max-w-sm border-4 border-slate-200">
-                    <svg id="aoe-overlay"></svg>
-                    <svg id="trail-overlay"></svg>
-                    <div id="grid-container" class="contents"></div>
-                </div>
-                
-                <div class="mt-4 text-[10px] text-slate-500 font-medium">
-                    <span class="font-bold text-slate-700">計算規則：</span> 上下左右移動 = 1 步；斜向移動 = 2 步。<br>
-                    <span class="font-bold text-slate-700">靠近隊友優先：</span> 計算至所有己方成員之距離總和，越小越優先。<br>
-                    <span class="font-bold text-slate-700">遠離敵人優先：</span> 計算至所有敵方成員之距離總和，越大越優先。<br>
-                    <span class="font-bold text-emerald-600">測試模式：</span> 綠圈會標示出所有在「前兩項優先權」同分的候選格。
-                </div>
-            </div>
+</style>
+    
+    
+    
+    
+  </head>
+  <body>
+    <header>
+      <div class="top row">
+        <div class="brand row">
+          <span id="logo"></span>
+          <h1>坦克行動模擬器</h1>
+          <span class="version">V35</span>
         </div>
-    </div>
+        <nav class="row">
+          <button id="load" data-icon="folder" title="我的陣型" aria-label="我的陣型">我的陣型</button>
+          <button id="share" data-icon="share" title="分享陣型" aria-label="分享陣型">分享陣型</button>
+          <button id="help" class="square" data-icon="help" title="使用說明" aria-label="使用說明"></button>
+        </nav>
+      </div>
+    </header>
+    <main>
+      <aside class="left">
+        <section id="edit-panel">
+          <div class="row heading">
+            <h2 data-icon="grid">陣型編輯</h2>
+            <button id="save" class="link" data-icon="save">儲存</button>
+          </div>
+          <div class="tools" id="tools">
+            <button data-mode="move" data-icon="move">移動</button>
+            <button data-mode="erase" data-icon="erase">移除</button>
+            <button data-mode="red">紅隊英雄</button>
+            <button data-mode="blue">藍隊英雄</button>
+            <button data-mode="tank">設為坦克</button>
+            <button data-mode="wind">速行風舞</button>
+          </div>
+          <p class="hint" id="hint"></p>
+          <div class="row small-btns">
+            <button id="seed" data-icon="reset">預設陣型</button>
+            <button id="demo">風舞示範</button>
+            <button id="clear" data-icon="trash">清空</button>
+          </div>
+        </section>
+        <section id="rules-panel">
+          <div class="heading row">
+            <h2 data-icon="sort">坦克 AI 優先順序</h2>
+            <button
+              class="square subtle"
+              id="rules-reset"
+              data-icon="reset"
+              aria-label="還原預設策略"
+              title="還原預設策略"
+            ></button>
+          </div>
+          <ol id="priorities"></ol>
+          <p class="hint">拖曳或點序號調整。預設先比人數，再比步數。其餘順序待驗證。</p>
+        </section>
+      </aside>
+      <div class="center">
+        <div class="row board-header">
+          <div class="row step">
+            <span data-icon="flag" id="turn-label">第 <b id="turn">0</b> 動</span>
+          </div>
+          <div class="row">
+            <button
+              class="square"
+              id="undo"
+              data-icon="undo"
+              title="復原 (Ctrl+Z)"
+              aria-label="復原"
+            ></button>
+            <button
+              class="square"
+              id="redo"
+              data-icon="redo"
+              title="重做 (Ctrl+Y)"
+              aria-label="重做"
+            ></button>
+            <button id="restore" data-icon="rewind" title="返回首次行動前的陣型">回到開局</button>
+          </div>
+        </div>
+        <div id="battlefield">
+          <div id="land" aria-hidden="true"></div>
+          <div id="cols" aria-hidden="true"></div>
+          <div id="rows" aria-hidden="true"></div>
+          <div id="board" role="group" aria-label="戰場，九行五列，方向鍵選格"></div>
+          <svg id="routes" viewBox="0 0 500 900" aria-hidden="true"></svg>
+        </div>
+        <div class="row legend">
+          <span><i class="target"></i><span id="landing-label">預計落點</span></span>
+          <span><i class="ring"></i>同分格</span>
+          <span id="legend-end"><i class="angered"></i>受嘲諷</span>
+        </div>
+      </div>
+      <aside class="right">
+        <section id="sim-panel">
+          <div class="heading row">
+            <h2 data-icon="eye">行動預覽</h2>
+            <button id="compare" class="link" data-icon="list">候選格</button>
+          </div>
+          <div class="teams"><button data-team="red"></button><button data-team="blue"></button></div>
+          <div id="actor-row" hidden>
+            <label for="actor">行動角色</label>
+            <select id="actor"></select>
+          </div>
+          <button id="modernize" hidden>V34 固定 6 步 · 切換新版</button>
+          <div id="summary" aria-live="polite"></div>
+          <button id="act"></button>
+          <div class="row checks">
+            <label><input type="checkbox" id="show-range" checked /><span id="range-label">嘲諷範圍</span></label>
+            <label><input type="checkbox" id="show-ties" checked />同分格</label>
+          </div>
+        </section>
+        <section id="history-panel">
+          <div class="row heading">
+            <h2 data-icon="history">行動紀錄</h2>
+            <span id="record-count"></span>
+          </div>
+          <div id="records"></div>
+        </section>
+      </aside>
+      <div class="mobile-dock">
+        <button data-panel="edit-panel" data-icon="grid">編輯</button>
+        <button data-panel="rules-panel" data-icon="sort">策略</button>
+        <button id="quick-act" hidden></button>
+        <button data-panel="sim-panel" data-icon="eye">預覽</button>
+        <button data-panel="history-panel" data-icon="history">紀錄</button>
+      </div>
+    </main>
+    <div id="toast" role="status"></div>
+    <dialog id="box" aria-labelledby="box-title">
+      <div class="heading row">
+        <h2 id="box-title"></h2>
+        <button class="square" id="close" data-icon="close" title="關閉" aria-label="關閉"></button>
+      </div>
+      <div id="content"></div>
+    </dialog>
+  <script>
+/* Shared by the browser simulator and Node's test runner. No DOM or saved state. */
+(() => {
+  'use strict';
+  const ROWS = 9;
+  const COLS = 5;
+  const SIZE = ROWS * COLS;
+  const BASE_STEPS = 4;
+  const MAX_STEPS = BASE_STEPS + 2;
+  const RADIUS = 3;
 
-    <script>
-        const ROWS = 9, COLS = 5;
-        let placementMode = 'red', gridState = [], snapshotState = null;
-        let globalActionCounter = 0, lastActionTankIdx = null, lastActionCandidates = [];
-        let moveTrails = { red: null, blue: null };
-        let nextTankTurn = { red: 1, blue: 1 };
+  const row = (i) => Math.floor(i / COLS);
+  const col = (i) => i % COLS;
+  const inBounds = (i) => Number.isInteger(i) && i >= 0 && i < SIZE;
+  const distances = Array.from({ length: SIZE }, (_, a) =>
+    Uint8Array.from({ length: SIZE }, (_, b) => Math.abs(row(a) - row(b)) + Math.abs(col(a) - col(b))),
+  );
+  const distance = (a, b) => distances[a][b];
 
-        let aiStrategies = [
-            { id: 'count', name: '嘲諷人數最大化', enabled: true },
-            { id: 'steps', name: '移動步數最小化', enabled: true },
-            { id: 'forward', name: '向前推進優先', enabled: true },
-            { id: 'teammates', name: '靠近隊友優先', enabled: false },
-            { id: 'enemiesDist', name: '遠離敵人優先', enabled: false }
-        ];
+  // A lower score ranks first. Ties continue to the next enabled rule.
+  const scores = {
+    count: (c) => -c.tauntCount,
+    steps: (c) => c.steps,
+    forward: (c) => -c.forward,
+    teammates: (c) => c.teammateDist,
+    enemiesDist: (c) => -c.enemyDist,
+  };
 
-        function log(msg) {
-            const l = document.getElementById('log');
-            if (l) { l.innerHTML += `<br>> ${msg}`; l.scrollTop = l.scrollHeight; }
+  function defaultStrategies() {
+    return [
+      { id: 'count', name: '嘲諷人數最大化', enabled: true },
+      { id: 'steps', name: '移動步數最小化', enabled: true },
+      { id: 'forward', name: '向前推進優先', enabled: false },
+      { id: 'teammates', name: '靠近隊友優先', enabled: false },
+      { id: 'enemiesDist', name: '遠離敵人優先', enabled: false },
+    ];
+  }
+
+  function cell(type = null, tankId = null) {
+    return {
+      type,
+      tankId,
+      isMinion: false,
+      taunted: false,
+      tauntedByAction: null,
+      tauntedByTank: null,
+      actionId: null,
+    };
+  }
+
+  function emptyState() {
+    return {
+      grid: Array.from({ length: SIZE }, () => cell()),
+      turn: { red: 1, blue: 1 },
+      action: 0,
+      trails: { red: null, blue: null },
+    };
+  }
+
+  function initialState() {
+    const state = emptyState();
+    [7, 11, 13].forEach((i, look) => state.grid[i] = { ...cell('red'), look });
+    [31, 33, 37].forEach((i, look) => state.grid[i] = { ...cell('blue'), look });
+    state.grid[17] = cell('red', 1);
+    state.grid[27] = cell('blue', 1);
+    return state;
+  }
+
+  // This example uses an observed formation. The wind cast site is a prediction.
+  function windExample() {
+    const s = emptyState();
+    s.grid[16] = cell('red', 1);
+    s.grid[18] = { ...cell('red'), windCaster: true, look: 2 };
+    s.grid[3] = { ...cell('red'), look: 1 };
+    s.grid[6] = { ...cell('red'), look: 0 };
+    s.grid[27] = cell('blue', 1);
+    [40, 42, 44].forEach((i, look) => s.grid[i] = { ...cell('blue'), look });
+    return s;
+  }
+
+  const moveLimit = (unit, classic = false) => classic || unit?.windTurns > 0 ? MAX_STEPS : BASE_STEPS;
+  const tick = (unit) => {
+    if (!unit.windTurns && !unit.cooldown) return unit;
+    const next = { ...unit };
+    if (next.windTurns) next.windTurns--;
+    if (next.cooldown) next.cooldown--;
+    return next;
+  };
+
+  // Opening casts do not consume the first personal turn. A normal cast or pass does.
+  function pendingWind(state) {
+    if (state.action) return [];
+    return state.grid.flatMap((u, i) => u.windCaster && !u.openingDone ? [i] : []);
+  }
+
+  function windPreview(state, from, site = null) {
+    const unit = state.grid[from];
+    const opening = state.action === 0 && !unit?.openingDone;
+    const limit = moveLimit(unit);
+    const result = { kind: 'wind', team: unit?.type, from, opening, limit, best: null,
+      candidates: [], ties: [], fullTies: [], here: 0 };
+    if (!unit?.type || !unit.windCaster || unit.tankId) return { ...result, status: 'noCaster' };
+    if (unit.cooldown) return { ...result, status: 'cooldown' };
+    const friends = state.grid.flatMap((u, i) =>
+      u.type === unit.type && i !== from && !u.isMinion ? [i] : []);
+    const { candidates } = result;
+    for (let idx = 0; idx < SIZE; idx++) {
+      // The +2 from this cast only takes effect after arriving.
+      const steps = distance(from, idx);
+      if (steps > limit || (idx !== from && state.grid[idx].type)) continue;
+      const allies = friends.filter(i => distance(idx, i) <= RADIUS);
+      candidates.push({ idx, steps, allies });
+      if (idx === from) result.here = allies.length;
+    }
+    // Only approaching friends is confirmed. Keep the whole best-coverage set
+    // visible instead of treating the distance / row fallback as an official rule.
+    candidates.sort((a,b) => b.allies.length - a.allies.length || a.steps - b.steps || a.idx - b.idx);
+    const automatic = candidates[0];
+    const best = site == null ? automatic : candidates.find(c => c.idx === site);
+    if (!best) return { ...result, status: 'invalidSite' };
+    const ties = candidates.filter(c => c.allies.length === best.allies.length);
+    return { ...result, status: 'ok', automatic, manual: site != null, best, ties: ties.map(c => c.idx),
+      fullTies: ties.filter(c => c.steps === best.steps).map(c => c.idx) };
+  }
+
+  function windAct(state, from, site) {
+    const plan = windPreview(state, from, site);
+    if (!plan.best) return { ...plan, state };
+    const { idx, allies } = plan.best;
+    const grid = state.grid.slice();
+    const caster = { ...grid[from], openingDone: true, windTurns: 2 };
+    grid[from] = cell();
+    grid[idx] = { ...(plan.opening ? caster : tick(caster)), cooldown: 1 };
+    for (const i of allies) grid[i] = { ...grid[i], windTurns: 2 };
+    return { ...plan, state: { ...state, grid, action: state.action + Number(!plan.opening) } };
+  }
+
+  function finishHero(state, from) {
+    const unit = state.grid[from];
+    if (!unit?.type || unit.tankId || pendingWind(state).length) return state;
+    const grid = state.grid.slice();
+    grid[from] = tick(unit);
+    return { ...state, grid, action: state.action + 1 };
+  }
+
+  function tanks(state, team) {
+    const result = [];
+    state.grid.forEach((unit, idx) => {
+      if (unit.type === team && unit.tankId) result.push({ idx, id: unit.tankId });
+    });
+    return result.sort((a, b) => a.id - b.id);
+  }
+
+  function nextTank(state, team) {
+    const list = tanks(state, team);
+    return list.find((t) => t.id === state.turn[team]) || list[0] || null;
+  }
+
+  // A real edit starts a fresh formation. A rejected edit must preserve history.
+  function formation(grid) {
+    const state = emptyState();
+    grid.forEach((unit, i) => {
+      if (unit.type) {
+        state.grid[i] = { ...cell(unit.type, unit.tankId), isMinion: unit.isMinion };
+        if (unit.look !== undefined) state.grid[i].look = unit.look;
+        if (unit.windCaster && !unit.tankId) state.grid[i].windCaster = true;
+      }
+    });
+    for (const team of ['red', 'blue']) {
+      tanks(state, team).forEach(({ idx }, i) => {
+        state.grid[idx].tankId = i + 1;
+      });
+    }
+    return state;
+  }
+
+  function edit(state, idx, mode) {
+    if (!inBounds(idx)) return state;
+    const grid = state.grid.slice();
+    const unit = grid[idx];
+    if (mode === 'wind') {
+      if (!unit.type || unit.tankId || unit.isMinion) return state;
+      grid[idx] = { ...unit, windCaster: !unit.windCaster };
+    } else if (mode === 'tank') {
+      if (!unit.type) return state;
+      const id = unit.tankId ? null : tanks(state, unit.type).length + 1;
+      grid[idx] = { ...cell(unit.type, id), look: unit.look ?? 0 };
+    } else if (mode === 'erase' || (unit.type && mode === unit.type)) {
+      if (!unit.type) return state;
+      grid[idx] = cell();
+    } else if ((mode === 'red' && row(idx) < 4) || (mode === 'blue' && row(idx) > 4)) {
+      grid[idx] = { ...cell(mode), look: grid.filter(u => u.type === mode && !u.tankId).length % 3 };
+    } else {
+      return state;
+    }
+    return formation(grid);
+  }
+
+  function relocate(state, from, to) {
+    if (!inBounds(from) || !inBounds(to) || !state.grid[from].type || state.grid[to].type) {
+      return state;
+    }
+    // As in V33, manual relocation can stage a unit anywhere on an empty square.
+    const grid = state.grid.slice();
+    grid[to] = grid[from];
+    grid[from] = cell();
+    return formation(grid);
+  }
+
+  function preview(state, team, strategies = defaultStrategies(), classic = false) {
+    const active = strategies.filter((s) => s.enabled && Object.hasOwn(scores, s.id)).map((s) => s.id);
+    const tank = nextTank(state, team);
+    const candidates = [];
+    const result = {
+      status: 'noTank',
+      team,
+      tankId: tank?.id ?? null,
+      limit: moveLimit(state.grid[tank?.idx], classic),
+      windTurns: state.grid[tank?.idx]?.windTurns || 0,
+      from: tank?.idx ?? null,
+      taunterIdx: null,
+      active,
+      candidates,
+      best: null,
+      ties: [],
+      fullTies: [],
+    };
+    if (!tank) return result;
+
+    const unit = state.grid[tank.idx];
+    const source = unit.taunted && unit.tauntedByTank;
+    const friends = [],
+      enemies = [];
+    state.grid.forEach((other, i) => {
+      if (!other.type || i === tank.idx) return;
+      if (other.type === team) friends.push(i);
+      else {
+        enemies.push(i);
+        if (source && other.type === source.team && other.tankId === source.id) {
+          result.taunterIdx = i;
         }
+      }
+    });
+    if (!enemies.length) return { ...result, status: 'noEnemy' };
 
-        /**
-         * 核心距離計算函數：
-         * 上下左右算 1 格，斜走相當於 2 格（橫走1+直走1） => 曼哈頓距離
-         */
-        function calcSteps(r1, c1, r2, c2) {
-            return Math.abs(r1 - r2) + Math.abs(c1 - c2);
-        }
+    for (let idx = 0; idx < SIZE; idx++) {
+      const steps = distance(tank.idx, idx);
+      if (steps > result.limit || (state.grid[idx].type && idx !== tank.idx)) continue;
+      if (result.taunterIdx !== null && distance(idx, result.taunterIdx) !== 1) continue;
+      const tList = enemies.filter((i) => distance(idx, i) <= RADIUS);
+      if (!tList.length) continue;
+      const sum = (total, i) => total + distance(idx, i);
+      candidates.push({
+        idx,
+        tauntCount: tList.length,
+        steps,
+        tList,
+        forward: team === 'red' ? row(idx) - row(tank.idx) : row(tank.idx) - row(idx),
+        teammateDist: friends.reduce(sum, 0),
+        enemyDist: enemies.reduce(sum, 0),
+        r: row(idx),
+        c: col(idx),
+      });
+    }
+    if (!candidates.length) return { ...result, status: 'blocked' };
 
-        function createEmptyCell() {
-            return { type: null, tankId: null, isMinion: false, taunted: false, tauntedByAction: null, tauntedByTank: null, actionId: null };
-        }
+    const rules = active.map((id) => scores[id]);
+    candidates.sort((a, b) => {
+      for (const score of rules) {
+        const delta = score(a) - score(b);
+        if (delta) return delta;
+      }
+      return a.idx - b.idx; // V33 scans rows from top left, even with all rules off.
+    });
+    const best = candidates[0];
+    const tied = (subset) =>
+      candidates.filter((c) => subset.every((score) => score(c) === score(best))).map((c) => c.idx);
+    return {
+      ...result,
+      status: 'ok',
+      best,
+      ties: tied(rules.slice(0, 2)),
+      fullTies: tied(rules),
+    };
+  }
 
-        function initGrid() {
-            gridState = Array(ROWS * COLS).fill(null).map(() => createEmptyCell());
-            
-            // 預設佈局 (1T + 3P)
-            gridState[7] = { ...createEmptyCell(), type: 'red' }; 
-            gridState[11] = { ...createEmptyCell(), type: 'red' }; 
-            gridState[13] = { ...createEmptyCell(), type: 'red' }; 
-            gridState[17] = { ...createEmptyCell(), type: 'red', tankId: 1 }; 
-            
-            gridState[27] = { ...createEmptyCell(), type: 'blue', tankId: 1 }; 
-            gridState[31] = { ...createEmptyCell(), type: 'blue' }; 
-            gridState[33] = { ...createEmptyCell(), type: 'blue' }; 
-            gridState[37] = { ...createEmptyCell(), type: 'blue' }; 
+  function act(state, team, strategies, classic = false) {
+    const plan = preview(state, team, strategies, classic);
+    if (plan.status === 'noTank' || plan.status === 'noEnemy') return { ...plan, state };
+    const list = tanks(state, team);
+    const current = list.findIndex((t) => t.id === plan.tankId);
+    const next = list[(current + 1) % list.length].id;
+    const action = state.action + 1;
+    const grid = state.grid.slice();
+    const trails = { ...state.trails };
+    if (plan.best) {
+      const { from, tankId, best } = plan;
+      const moving = { ...tick(grid[from]), actionId: action };
+      grid[from] = cell();
+      grid[best.idx] = moving;
+      for (const i of best.tList) {
+        grid[i] = {
+          ...grid[i],
+          taunted: true,
+          tauntedByAction: action,
+          tauntedByTank: { team, id: tankId },
+        };
+      }
+      trails[team] = { from, to: best.idx, actionId: action };
+    } else grid[plan.from] = tick(grid[plan.from]);
+    // A blocked tank still consumes its turn, so the next tank gets to act.
+    return {
+      ...plan,
+      state: { grid, turn: { ...state.turn, [team]: next }, action, trails },
+    };
+  }
 
-            snapshotState = null; globalActionCounter = 0; lastActionTankIdx = null;
-            lastActionCandidates = []; moveTrails = { red: null, blue: null };
-            nextTankTurn = { red: 1, blue: 1 };
-            renderPriorityUI(); renderGrid();
-        }
+  const api = {
+    ROWS,
+    COLS,
+    MAX_STEPS,
+    BASE_STEPS,
+    moveLimit,
+    windExample,
+    pendingWind,
+    windPreview,
+    windAct,
+    finishHero,
+    RADIUS,
+    defaultStrategies,
+    emptyState,
+    initialState,
+    distance,
+    edit,
+    relocate,
+    nextTank,
+    preview,
+    act,
+  };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  else window.TankAI = api;
+})();
 
-        function renderPriorityUI() {
-            const list = document.getElementById('priority-list');
-            if (!list) return;
-            list.innerHTML = '';
-            aiStrategies.forEach((strat, index) => {
-                const item = document.createElement('div');
-                item.className = `flex items-center justify-between p-3 bg-white border border-slate-200 rounded-lg priority-item shadow-sm ${!strat.enabled ? 'opacity-60' : ''}`;
-                item.draggable = true;
-                item.innerHTML = `
-                    <div class="flex items-center gap-3">
-                        <span class="bg-slate-800 text-white text-[10px] w-5 h-5 rounded-full flex items-center justify-center font-black">${index + 1}</span>
-                        <span class="text-xs font-bold text-slate-700">${strat.name}</span>
-                    </div>
-                    <input type="checkbox" ${strat.enabled ? 'checked' : ''} onchange="toggleStrat('${strat.id}')" class="w-4 h-4 accent-slate-800">
-                `;
-                item.ondragstart = (e) => e.dataTransfer.setData('stratIdx', index);
-                item.ondragover = (e) => e.preventDefault();
-                item.ondrop = (e) => {
-                    const from = parseInt(e.dataTransfer.getData('stratIdx'));
-                    const to = index;
-                    const temp = aiStrategies[from];
-                    aiStrategies.splice(from, 1);
-                    aiStrategies.splice(to, 0, temp);
-                    renderPriorityUI();
-                };
-                list.appendChild(item);
-            });
-        }
+</script>
+<script>
+// Portable formation codes contain the board and preferences, never a match log.
+(() => {
+  'use strict';
+  const commonJS = typeof module !== 'undefined' && module.exports;
+  const A = commonJS ? require('./engine.js') : window.TankAI;
+  const size = A.ROWS * A.COLS;
+  // These digit assignments are permanent even if the UI changes its order.
+  const ids = ['count', 'steps', 'forward', 'teammates', 'enemiesDist'];
+  const defaults = A.defaultStrategies();
+  const isTeam = (team) => team === 'red' || team === 'blue';
+  const teamName = (letter) => letter === 'r' ? 'red' : 'blue';
 
-        function toggleStrat(id) {
-            const s = aiStrategies.find(x => x.id === id);
-            if(s) s.enabled = !s.enabled;
-            renderPriorityUI();
-        }
+  function validBoard(grid, classic) {
+    if (!Array.isArray(grid) || grid.length !== size) return false;
+    const numbers = { red: [], blue: [] };
+    for (const unit of grid) {
+      if (!unit) return false;
+      const { type, tankId, look, windCaster } = unit;
+      if (windCaster !== undefined && typeof windCaster !== 'boolean') return false;
+      if (look !== undefined && ![0, 1, 2].includes(look)) return false;
+      if (type === null) {
+        if (tankId != null || look !== undefined || windCaster) return false;
+        continue;
+      }
+      if (!isTeam(type) || (classic && windCaster)) return false;
+      if (tankId != null) {
+        if (!Number.isInteger(tankId) || tankId < 1 || tankId > size || windCaster) return false;
+        numbers[type].push(tankId);
+      }
+    }
+    return Object.values(numbers).every((list) =>
+      list.sort((a, b) => a - b).every((id, i) => id === i + 1),
+    );
+  }
 
-        function setMode(mode) {
-            placementMode = mode;
-            ['btn-red', 'btn-blue', 'btn-tank'].forEach(id => {
-                const b = document.getElementById(id);
-                if (b) { b.classList.add('opacity-50'); b.classList.remove('btn-active'); }
-            });
-            const activeBtn = document.getElementById(`btn-${mode}`);
-            if (activeBtn) { activeBtn.classList.remove('opacity-50'); activeBtn.classList.add('btn-active'); }
-        }
+  function encode(input) {
+    if (!input) return;
+    const { state, team, rules, classic = false } = input;
+    if (!isTeam(team) || typeof classic !== 'boolean' || !validBoard(state?.grid, classic)) return;
+    if (!Array.isArray(rules) || rules.length !== ids.length) return;
+    let seq = '';
+    const seen = new Set();
+    for (const rule of rules) {
+      const digit = ids.indexOf(rule?.id);
+      if (digit < 0 || seen.has(digit) || typeof rule.enabled !== 'boolean') return;
+      seen.add(digit);
+      seq += digit + (rule.enabled ? ids.length : 0);
+    }
+    const cells = state.grid.map(({ type, tankId, look, windCaster }) => {
+      if (!type) return '';
+      let piece = type[0] + (tankId ?? 0);
+      // V34 ends at the tank number. V35 distinguishes look 0 from no look.
+      if (!classic && look !== undefined) piece += 'l' + look;
+      if (!classic && windCaster !== undefined) piece += windCaster ? 'w1' : 'w0';
+      return piece;
+    });
+    return (classic ? 't34_' : 't35_') + team[0] + seq + '_' + cells.join('.');
+  }
 
-        function handleUIRefresh() { renderGrid(lastActionTankIdx); }
-        function setupMinimalTest() { initGrid(); log("重置預設陣型。"); }
-        function saveSnapshot() { if (!snapshotState) snapshotState = JSON.parse(JSON.stringify(gridState)); }
+  function decode(text) {
+    if (typeof text !== 'string') return;
+    const raw = text.trim();
+    const hash = raw.indexOf('#');
+    if (hash > 0 && !/^(?:https?|file):\/\/[^\s#]+$/i.test(raw.slice(0, hash))) return;
+    const code = raw.slice(hash + 1);
+    // Eleven header characters and at most seven characters plus a separator per cell.
+    if (code.length > 11 + size * 8 - 1) return;
+    const parsed = /^t(34|35)_([rb])([0-9]{5})_([rb0-9lw.]+)$/.exec(code);
+    if (!parsed) return;
+    const [, version, side, seq, pieces] = parsed;
+    const classic = version === '34';
+    const cells = pieces.split('.');
+    if (cells.length !== size) return;
+    const rules = Array.from(seq, (digit) => {
+      const id = ids[Number(digit) % ids.length];
+      return { ...defaults.find((rule) => rule.id === id), enabled: Number(digit) >= ids.length };
+    });
+    if (new Set(rules.map((rule) => rule.id)).size !== ids.length) return;
+    const state = A.emptyState();
+    const piece = classic ? /^([rb])(0|[1-9][0-9]?)$/ : /^([rb])(0|[1-9][0-9]?)(?:l([012]))?(?:w([01]))?$/;
+    for (let i = 0; i < size; i++) {
+      if (!cells[i]) continue;
+      const match = piece.exec(cells[i]);
+      if (!match) return;
+      const [, color, number, look, wind] = match;
+      const unit = state.grid[i];
+      unit.type = teamName(color);
+      unit.tankId = Number(number) || null;
+      if (look !== undefined) unit.look = Number(look);
+      if (wind !== undefined) unit.windCaster = wind === '1';
+    }
+    if (!validBoard(state.grid, classic)) return;
+    return { state, team: teamName(side), rules, classic };
+  }
 
-        function restorePositions() {
-            if (snapshotState) gridState = JSON.parse(JSON.stringify(snapshotState));
-            gridState.forEach(s => { if(s) { s.taunted = false; s.tauntedByAction = null; s.tauntedByTank = null; s.actionId = null; } });
-            globalActionCounter = 0; lastActionTankIdx = null; lastActionCandidates = [];
-            moveTrails = { red: null, blue: null }; nextTankTurn = { red: 1, blue: 1 };
-            renderGrid(); log("已還原初始狀態。");
-        }
+  const api = { encode, decode };
+  if (commonJS) module.exports = api;
+  else window.TankForms = api;
+})();
 
-        function resetGrid() { 
-            gridState = Array(ROWS * COLS).fill(null).map(() => createEmptyCell());
-            snapshotState = null; globalActionCounter = 0; lastActionTankIdx = null;
-            lastActionCandidates = []; moveTrails = { red: null, blue: null }; nextTankTurn = { red: 1, blue: 1 };
-            renderGrid(); log("地圖已完全清空。"); 
-        }
+</script>
+<script>
+// Vector artwork is shared by the board, toolbar, and move list.
+(() => {
+  'use strict';
+  const paths = {
+    folder: 'M3 18V5q0-1 1-1h6l2 3h8q1 0 1 1v3 M3 19h16l3-8H6z',
+    share: 'M10 8l4-4a4.25 4.25 0 0 1 6 6l-4 4 M14 16l-4 4a4.25 4.25 0 0 1-6-6l4-4 M8.5 15.5l7-7',
+    help: 'M22 12A10 10 0 1 1 2 12a10 10 0 1 1 20 0 M9 9a3 3 0 1 1 4.8 2.4c-1 .6-1.8 1.1-1.8 2.6 M12 17h.01',
+    grid: 'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z',
+    save: 'M3 4q0-1 1-1h13l4 4v13q0 1-1 1H4q-1 0-1-1z M8 3v6h8V3 M7 21v-8h10v8',
+    move: 'M12 2v20 M2 12h20 M9 5l3-3 3 3 M9 19l3 3 3-3 M5 9l-3 3 3 3 M19 9l3 3-3 3',
+    erase: 'M4 16q-2-2 0-4l9-9q1-1 2 0l6 6q1 1 0 2l-9 9H8z M8 8l8 8 M11 20h10',
+    reset: 'M3 10a9 9 0 1 1 2 8 M3 4v6h6',
+    trash: 'M3 6h18 M9 6V3h6v3 M5 6l1 14q0 1 1 1h10q1 0 1-1l1-14 M10 10v7 M14 10v7',
+    sort: 'M4 6h12 M4 12h9 M4 18h6 M18 10v10 M15 17l3 3 3-3',
+    up: 'M6 15l6-6 6 6',
+    down: 'M6 9l6 6 6-6',
+    arrow: 'M3 12h17 M14 6l6 6-6 6',
+    flag: 'M5 22V3c5-4 9 4 15 0v11c-6 4-10-4-15 0',
+    undo: 'M8 5l-5 5 5 5 M4 10h11a6 6 0 0 1 6 6v2',
+    redo: 'M16 5l5 5-5 5 M20 10H9a6 6 0 0 0-6 6v2',
+    rewind: 'M4 5v14 M19 5L8 12l11 7z',
+    eye: 'M2 12q10-16 20 0-10 16-20 0 M15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
+    close: 'M5 5l14 14 M19 5L5 19',
+    list: 'M4 5h1 M4 12h1 M4 19h1 M9 5h11 M9 12h11 M9 19h11',
+    history: 'M3 11a9 9 0 1 1 2 7 M3 5v6h6 M12 7v5l3 2',
+    marker: 'M19 10q0 5-7 12-7-7-7-12a7 7 0 0 1 14 0 M14.5 10a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0',
+    boots: 'M6 10q-4 0-3-5t5-3 1 8z M4 13h5v2H4z M15 18q-3-8 2-9t4 5-6 4 M16 21h4v1h-4z',
+    target: 'M20 12a8 8 0 1 1-16 0 8 8 0 1 1 16 0 M2 12h5 M17 12h5 M12 2v5 M12 17v5 M12 12h.1',
+    play: 'M6 4l13 8-13 8z',
+    check: 'M4 12l5 5L20 6',
+    book: 'M4 20V5q0-2 2-2h13v17H6q-2 0-2-2t2-2h13 M8 8h7 M8 11h4',
+    drag: 'M8 5h.1M8 12h.1M8 19h.1M16 5h.1M16 12h.1M16 19h.1',
+  };
+  function icon(key) {
+    return (
+      '<svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="' +
+      (key === 'play' ? 'currentColor' : 'none') +
+      '" stroke="currentColor" stroke-width="' +
+      (key === 'drag' ? 3.4 : 2) +
+      '" stroke-linecap="round" stroke-linejoin="round"><path d="' +
+      paths[key] +
+      '"/></svg>'
+    );
+  }
+  const emblem = `<svg viewBox="0 0 56 58" aria-hidden="true">
+    <path d="M5 11L28 3l23 8v15q0 17-23 29Q5 43 5 26Z" fill="#fff2ac" stroke="#263d39" stroke-width="4"/>
+    <path d="M10 15l18-6 18 6v11q0 13-18 23-18-10-18-23Z" fill="#1d846b"/>
+    <path d="M28 9v40q18-10 18-23V15Z" fill="#155749"/>
+    <path d="M28 12l4.5 9 10 1.5-7.5 7 2 10-9-5-9 5 2-10-7.5-7 10-1.5Z" fill="#ffcb54" stroke="#283b30" stroke-width="2.2" stroke-linejoin="round"/>
+    <path d="M28 15v12l-11-3 8-1Z" fill="#fff4b5"/>
+  </svg>`;
+  // Original, self-contained character sprites. The same drawing is used in the
+  // toolbar, on the grid, and in the log. Avoid SVG IDs so copies never collide.
+  const ink = '#282038', gold = '#ffc452', ivory = '#fff6d2';
+  const palettes = {
+    red: {
+      coat: '#ef3443', edge: '#8d1f39', light: '#ff9a73', iris: '#da5343',
+      hair: [
+        ['#f59fbc', '#be527c', '#ffe3e4'], // star mage
+        ['#ffe8b9', '#db9569', '#fffbec'], // sage
+        ['#704052', '#3b273e', '#e17863'], // brawler
+        ['#ffb064', '#cc553e', '#ffecab'], // wind dancer
+        ['#ff856e', '#c13950', '#ffd194'], // guardian
+      ],
+    },
+    blue: {
+      coat: '#286eea', edge: '#193683', light: '#7ee6ff', iris: '#3477dd',
+      hair: [
+        ['#c6acff', '#795fb5', '#fff4ff'],
+        ['#bff7ed', '#68a5cd', '#f6ffff'],
+        ['#45527c', '#2b294a', '#799de9'],
+        ['#70dbed', '#3c79c2', '#cafff8'],
+        ['#c5e7ff', '#668cd4', '#fffdf6'],
+      ],
+    },
+  };
 
-        function updateTurnIndicators() {
-            ['red', 'blue'].forEach(team => {
-                const indicator = document.getElementById(`turn-${team}-indicator`);
-                if (!indicator) return;
-                const tanks = gridState.filter(s => s && s.type === team && s.tankId);
-                indicator.innerText = tanks.length === 0 ? `無坦克` : `下一動: T${nextTankTurn[team]}`;
-            });
-        }
+  function shape(fill, d, width = 2.4) {
+    return `<path fill="${fill}" d="${d}" stroke="${width ? ink : 'none'}" stroke-width="${width}"/>`;
+  }
+  const shade = (fill, d) => shape(fill, d, 0);
+  const mirrored = (art) => art + `<g transform="translate(100 0) scale(-1 1)">${art}</g>`;
+  const sparkle = (x, y, size, fill = ivory) =>
+    `<g transform="translate(${x} ${y}) scale(${size})">${shade(fill, 'M0 -1Q.1 -.13 .83 0 .13 .1 0 1Q-.13 .1 -.83 0 -.14 -.13 0 -1')}</g>`;
 
-        function toggleCell(idx) {
-            const r = Math.floor(idx / COLS), currentState = gridState[idx];
-            if (!currentState) return;
-            if (placementMode === 'tank') {
-                if (currentState.type === null) return;
-                const team = currentState.type;
-                if (currentState.tankId) {
-                    currentState.tankId = null;
-                    let currentTanks = gridState.map((s, i) => ({s, i})).filter(x => x.s && x.s.type === team && x.s.tankId).sort((a,b) => a.s.tankId - b.s.tankId);
-                    currentTanks.forEach((x, newIdx) => { x.s.tankId = newIdx + 1; });
-                    nextTankTurn[team] = 1;
-                } else {
-                    let maxId = 0;
-                    gridState.forEach(s => { if (s && s.type === team && s.tankId > maxId) maxId = s.tankId; });
-                    currentState.tankId = maxId + 1;
-                    currentState.isMinion = false;
-                }
-            } else {
-                if ((placementMode === 'red' && currentState.type === 'red') || (placementMode === 'blue' && currentState.type === 'blue')) {
-                    if (currentState.tankId) {
-                        let team = currentState.type;
-                        gridState[idx] = createEmptyCell();
-                        let currentTanks = gridState.map((s, i) => ({s, i})).filter(x => x.s && x.s.type === team && x.s.tankId).sort((a,b) => a.s.tankId - b.s.tankId);
-                        currentTanks.forEach((x, newIdx) => { x.s.tankId = newIdx + 1; });
-                        nextTankTurn[team] = 1;
-                    } else {
-                        gridState[idx] = createEmptyCell();
-                    }
-                } else {
-                    if (placementMode === 'red' && r <= 3) gridState[idx] = { ...createEmptyCell(), type: 'red' };
-                    else if (placementMode === 'blue' && r >= 5) gridState[idx] = { ...createEmptyCell(), type: 'blue' };
-                }
+  function face({ iris }, fierce) {
+    const eye = (x) => `<g transform="translate(${x} 41)">
+      <ellipse rx="5.1" ry="6.8" fill="#fff"/>
+      <ellipse cx=".5" rx="4.1" ry="6.2" stroke="${ink}" stroke-width="1.25" fill="${iris}"/>
+      <ellipse cx=".5" cy="-1.7" rx="3.3" ry="4.1" fill="${ink}"/>
+      <circle cx="-1.1" cy="-2.3" r="1.75" fill="white"/>
+      <circle cx="2.25" cy="2.7" r="1.1" fill="${ivory}"/>
+    </g>`;
+    return shape('#fff0dc', 'M29 38Q27 18 50 19Q70 18 73 35L72 43Q71 53 53 55Q37 55 31 47Q25 49 24 42Q23 37 29 38Z')
+      + shade('#f5b194', 'M31 46L30 29L67 23L73 32L72 40L66 31L59 36L62 28Q57 34 46 38L48 33L35 40L34 48Z')
+      + shade('#ffb4a8', 'M32 46q3-2 7 0-.3 4-7 2zM65 46q3-2 6 0-1 4-6 2z')
+      + eye(42) + eye(62)
+      + shade(ink, fierce
+        ? 'M34 32L48 36L48 39Q43 35 37 38ZM55 37L69 32L68 37Q62 35 56 39Z'
+        : 'M34 33Q42 35 46 34L48 38Q42 35 37 38ZM56 38Q57 33 65 34L69 32L67 37Q61 35 56 38Z')
+      + shape('none', fierce ? 'M50 50L54 49' : 'M50 49Q53 52 55 49', 1.5);
+  }
+
+  function hairdo([base, dark, gloss], short, swept) {
+    if (short) {
+      return shape(base, 'M31 51Q20 48 17 40L24 41Q15 33 17 22L24 26Q22 17 31 8L32 16Q44 3 64 6L60 11Q79 10 85 25L78 24L84 37L74 35L73 47Q68 40 67 28Q63 32 56 34L58 25Q49 34 40 35L44 27L34 33L35 44L30 40Z')
+        + shade(dark, 'M21 26L33 29L30 43L33 46L30 47L25 43L27 43ZM35 30L54 21L45 31L47 25ZM58 31L67 21L65 28ZM70 24L79 33L73 31L72 39Z')
+        + shade(gloss, 'M27 23L34 16L33 20L42 15L38 21L32 23L33 20ZM47 17Q62 8 70 17L64 16L62 19L56 16L51 19L52 16Z');
+    }
+    const front = swept
+      ? 'M24 34Q15 9 44 8Q80 0 78 38L74 48Q70 42 71 34L62 23Q62 29 52 34L53 26Q45 39 31 39L35 31L29 49Z'
+      : 'M24 36Q21 6 50 8Q81 6 77 40L74 50Q70 44 70 30L66 33L61 22L60 32L51 38L52 26Q47 33 37 34L40 27L33 36L33 51Q25 46 24 36Z';
+    return shape(base, front)
+      + shade(dark, swept
+        ? 'M25 23Q23 31 39 26L30 34L27 42ZM36 36Q47 30 52 22Q50 30 36 36M55 30L61 20L59 26ZM65 21Q69 30 76 29L74 42L73 32Z'
+        : 'M25 30Q31 32 38 24L31 34L31 46L27 40ZM40 32L51 23L46 30ZM53 34L60 21L58 31ZM67 26L74 31L74 42L71 28Z')
+      + shade(gloss, 'M28 23Q32 13 47 13L43 17L39 17L36 21L34 19ZM51 15Q63 10 71 21L65 18L64 21L57 17L53 20L55 16Z');
+  }
+
+  function outfit({ coat, edge, light }, role) {
+    const robe = role === 1;
+    const cape = shape(edge, 'M35 47Q31 68 7 75L19 78L15 83Q28 88 44 79L71 86L68 76Q78 77 83 72Q69 68 63 50Z')
+      + shade(coat, 'M36 53Q29 69 12 75L25 76L20 80Q33 81 38 71L31 75ZM62 53Q65 69 79 72L67 74L68 80L58 70Z')
+      + shade(light, 'M16 74Q28 69 34 60L26 71ZM75 72Q67 70 64 64L68 71Z');
+    const boots = mirrored(shape('#39324c', 'M36 72L47 72L44 89L42 94Q35 96 30 93L31 89L35 87Z')
+      + shape(coat, 'M34 78L46 80L44 85L33 83Z', 1.6)
+      + shade(ivory, 'M35 79L44 80L36 81ZM32 91L35 88L40 89Z'));
+    const vest = shape(robe ? '#fffdee' : '#343451', 'M38 49L61 49L63 62L69 76L56 81L51 75L45 81L31 76L37 62Z')
+      + shape(robe ? '#e5d2ac' : edge, 'M39 61L61 61L61 67L38 67Z', 1.4)
+      + shade(robe ? coat : gold, 'M49 54H52V66H49ZM38 66L42 68L37 77L33 75ZM58 68L62 66L67 75L63 77Z')
+      + shape(gold, 'M45 64L50 60L55 64L50 68Z', 1.5);
+    const arms = mirrored(shape(coat, 'M35 53Q30 53 25 67L34 72L41 57Z')
+      + shape('#45354a', 'M25 67L35 70L32 75Q25 78 23 72Z', 1.8)
+      + shape(robe ? ivory : gold, 'M25 63L36 66L34 71L23 68Z', 1.6));
+    const collar = shape(coat, 'M38 48Q44 55 66 51L63 59L51 62L35 56L31 49Z')
+      + shade(light, 'M36 51L53 56L63 53L60 56L50 58Z')
+      + shape(gold, 'M47 57L52 54L57 57L52 62Z', 1.4);
+    return cape + boots + vest + arms + collar;
+  }
+
+  function guardian({ coat, edge, light }) {
+    const wings = mirrored(shape(ivory, 'M29 32Q11 31 8 9L22 18L20 11L30 20L33 29Z')
+      + shade('#ebac58', 'M12 16L26 25L22 18L31 25L30 30L21 28L16 23L24 26Z')
+      + shape(gold, 'M18 29L28 23L34 30L26 38Z', 2)
+      + shape(coat, 'M22 30L27 26L30 30L26 34Z', 1.4));
+    const crown = shape(gold, 'M33 11L43 15L50 3L57 15L67 11L63 22L53 22L50 26L46 22L36 22Z')
+      + shade(ivory, 'M36 14L44 18L50 6L56 18L64 14L60 19L40 19Z')
+      + shape(coat, 'M46 17L50 11L55 17L50 23Z', 1.6);
+    const shield = shape(gold, 'M55 55L73 46L93 54L93 66Q92 83 73 92Q55 83 55 68Z', 3)
+      + shade(ivory, 'M57 56L73 48L91 55L88 59L73 54L59 62L58 72Z')
+      + shape(coat, 'M60 59L73 53L88 58V66Q87 79 73 86Q60 78 60 68Z', 2.1)
+      + shade(edge, 'M73 54L87 59V66Q85 79 73 84Z')
+      + shade(light, 'M61 60L73 55L73 59L61 65Z')
+      + shape(gold, 'M72 56L78 64L88 66L78 71L73 82L69 71L60 66L69 64Z', 1.6)
+      + shade(ivory, 'M73 60L76 66H66L71 65ZM73 70L76 68L73 78Z')
+      + shape(edge, 'M70 67L73 63L77 67L73 72Z', 1.3);
+    return wings + crown + shield + sparkle(89, 56, 6, '#fff');
+  }
+
+  function mage({ coat, light, edge }) {
+    const hat = shape(coat, 'M16 28Q24 25 32 11Q42 4 72 4L65 11Q74 15 77 24L90 31Q81 35 67 31Q48 23 20 37Q5 39 5 35Z')
+      + shade(edge, 'M13 31Q47 12 82 30L75 29Q55 22 21 35L8 35ZM67 6L57 14L50 12L37 15L46 10Z')
+      + shade(light, 'M30 18L35 12L48 8L42 12L42 15ZM9 34L22 27L34 25L20 30Z')
+      + shape('#373051', 'M22 23Q46 10 74 19L77 26Q51 17 17 29Z', 1.8)
+      + shape(gold, 'M31 12L36 20L44 20L38 26L41 34L32 30L26 36L26 28L18 25L26 21Z', 1.9)
+      + sparkle(31, 25, 6);
+    const wand = shape('#623952', 'M79 48L84 49L79 90L73 90Z')
+      + shape(gold, 'M85 40Q71 49 88 54L93 45Q99 60 86 62L82 69L77 61Q64 49 85 40Z')
+      + shape(light, 'M78 48L84 39L91 47L86 55Z', 1.6)
+      + sparkle(84, 46, 5, '#fff') + sparkle(90, 37, 4, ivory);
+    return hat + wand;
+  }
+
+  function sage({ coat, edge, light }) {
+    const laurel = mirrored(shape(ivory, 'M32 28Q28 28 13 33Q18 23 30 22Z')
+      + shape(coat, 'M25 29Q14 22 22 9L29 17L40 9L38 18Q48 22 36 25Z', 2)
+      + shape(gold, 'M20 22L29 15L38 22L28 30Z', 1.6)
+      + shape(light, 'M24 22L29 19L33 22L28 26Z', 1.5));
+    const tome = shape(ivory, 'M43 62Q53 57 65 63Q77 56 86 59L82 77L63 82L47 78Z')
+      + shape(coat, 'M41 64Q53 61 64 67Q78 61 88 62L85 80L64 86L45 81Z')
+      + shade(edge, 'M65 68Q75 63 86 63L83 79L65 84Z')
+      + shade(gold, 'M62 67H66V84H62ZM45 65L51 65L47 71ZM79 64L86 63L85 69Z')
+      + sparkle(75, 73, 7) + sparkle(55, 74, 6);
+    return laurel + tome + sparkle(10, 39, 6) + sparkle(86, 20, 5);
+  }
+
+  function brawler({ coat, light, edge }) {
+    const band = shape(coat, 'M23 29Q39 19 66 24L76 22L76 29L66 30Q47 25 24 36Z')
+      + shade(light, 'M26 29L44 24L56 25L38 27L26 32Z')
+      + shape(gold, 'M47 26L54 20L61 26L54 32Z', 1.7);
+    const fists = mirrored(shape(edge, 'M34 59L37 70L29 78L14 72L16 58Z')
+      + shape(coat, 'M9 54L16 45L28 46L34 54L30 65L17 67L9 62Z')
+      + shade(light, 'M12 55L17 47L26 48L27 52L19 50L13 57Z')
+      + shade(edge, 'M13 62L25 59L31 54L29 63L18 65Z')
+      + shape(gold, 'M13 66L28 61L34 64L30 72L17 74Z', 1.8)
+      + shade(ivory, 'M17 68L29 63L26 67L18 71Z'));
+    return band + fists;
+  }
+
+  function windDancer({ coat, light }) {
+    const plume = shape('#2ad4a4', 'M27 33Q9 30 6 9L20 18L18 3L32 13L29 7Q43 17 35 25Z')
+      + shade('#ceffb5', 'M10 14L24 23L20 9Q29 24 33 24L29 29Z')
+      + shape(gold, 'M19 29L30 19L37 27L29 35Z', 1.8)
+      + shape('#13a68f', 'M24 28L29 23L33 27L29 31Z', 1.6);
+    const twirl = shape('#27d9a9', 'M10 71Q-2 58 22 52Q12 58 17 62Q34 77 76 63Q97 55 83 46Q107 54 86 67Q68 80 30 76L44 81Q25 82 10 71Z', 1.9)
+      + shade('#eaffcb', 'M10 61Q18 79 68 67Q35 79 14 69ZM77 65Q94 59 90 52Q99 59 77 65Z')
+      + shape('#b3ff9d', 'M64 81Q71 72 82 72L88 70Q83 82 64 81Z', 1.6)
+      + sparkle(79, 61, 6, 'white') + sparkle(20, 76, 5);
+    const sleeve = shape(coat, 'M62 58L76 46L83 52L76 65L65 69Z')
+      + shade(light, 'M66 59L76 49L78 52L69 61Z')
+      + shape(gold, 'M66 57L74 51L82 58L76 65Z', 1.6);
+    return plume + sleeve + twirl;
+  }
+
+  const costumes = [mage, sage, brawler, windDancer, guardian];
+  const sprites = new Map();
+  function piece(team, tank, variant = 0) {
+    const red = team === 'red';
+    const role = tank ? 4 : Number.isInteger(variant) && variant >= 0 && variant < 4 ? variant : 0;
+    const key = (red ? 0 : 5) + role;
+    if (sprites.has(key)) return sprites.get(key);
+    const colors = red ? palettes.red : palettes.blue;
+    const hair = colors.hair[role];
+    const [base, dark, gloss] = hair;
+    const short = role === 2 || (role === 4 && red);
+    const swept = role === 1 || (role === 4 && !red);
+    const locks = short ? '' : mirrored(
+      shape(dark, 'M28 19Q16 35 22 42Q22 55 10 60L19 61L15 68Q40 61 38 37L43 23Z')
+      + shade(base, 'M27 27Q19 34 25 40Q26 56 16 59L24 56L20 63Q33 53 30 36Z')
+      + shade(gloss, 'M26 41L24 52L28 47Z')
+    );
+    let ribbon = '';
+    if (role === 2 || role === 3) {
+      ribbon = shape(colors.coat, 'M41 48Q20 45 6 35L14 46L6 46Q14 56 36 55Z')
+        + shade(colors.light, 'M12 41L30 49L18 47Z');
+    }
+    if (role === 3) {
+      ribbon += shape(base, 'M57 18Q72 4 94 13L84 16Q96 24 94 36Q81 23 73 29Z')
+        + shade(gloss, 'M70 16Q80 11 89 13L80 17L86 20Z');
+    }
+    const svg = `<svg class="piece${tank ? ' heavy' : ''}" viewBox="0 0 100 100" aria-hidden="true">
+      <ellipse cx="50" cy="92" rx="36" ry="7" fill="#20313a" opacity=".33"/>
+      <ellipse cx="50" cy="91" rx="31" ry="5.4" fill="${colors.edge}" stroke="${colors.coat}" stroke-width="2"/>
+      <g stroke-linejoin="round" stroke-linecap="round"${red ? '' : ' transform="translate(100 0) scale(-1 1)"'}>
+        ${ribbon}${locks}${outfit(colors, role)}${face(colors, short)}${hairdo(hair, short, swept)}${costumes[role](colors)}
+      </g>
+    </svg>`;
+    sprites.set(key, svg);
+    return svg;
+  }
+
+  // The painted margins sit outside the 5×9 play area. No external fonts or images.
+  function landscape() {
+    let seed = 2356;
+    const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    const trees = [],
+      flecks = [],
+      stones = [],
+      waters = [],
+      planks = [];
+    for (let i = 0; i < 780; i++) {
+      const x = ~~(rnd() * 680),
+        y = ~~(rnd() * 1000);
+      if (y > 442 && y < 558) continue;
+      const c = ['#9ebc61', '#f7e69b', '#cde184', '#779746'][i % 4];
+      flecks.push(`<path fill="${c}" opacity=".54" d="M${x} ${y}l-5-7 6 4 2-8 2 8 7-3-6 7Z"/>`);
+    }
+    for (let i = 0; i < 52; i++) {
+      const x = ~~(rnd() * 660),
+        y = ~~(rnd() * 92 + 452);
+      waters.push(
+        `<path d="M${x} ${y}h${~~(rnd() * 42 + 9)}" stroke="${i % 3 ? '#d1f3e1' : '#328f94'}" opacity=".55" stroke-width="4" stroke-linecap="round"/>`,
+      );
+    }
+    for (let i = 0; i < 10; i++) {
+      const x = 290 + ~~(rnd() * 6);
+      planks.push(
+        `<rect x="${x}" y="${432 + i * 13.5}" width="97" height="13.5" rx="2" fill="${['#efc485', '#ddab67', '#f2c683'][i % 3]}" stroke="#895a34" stroke-width="2"/>`,
+      );
+    }
+    for (let i = 0; i < 82; i++) {
+      const x = i % 2 ? rnd() * 48 + 608 : rnd() * 48 + 24,
+        y = rnd() * 998;
+      if (y > 421 && y < 575) continue;
+      const sc = (rnd() * 0.54 + 0.65).toFixed(2);
+      const id = i % 3 ? 'fir' : 'bush';
+      trees.push([y, `<use href="#${id}" transform="translate(${~~x} ${~~y}) scale(${sc})"/>`]);
+    }
+    for (let i = 0; i < 20; i++) {
+      const x = ~~(rnd() * 650),
+        y = i % 2 ? 10 : 986;
+      trees.push([y, `<use href="#bush" x="${x}" y="${y}"/>`]);
+    }
+    trees.sort((a, b) => a[0] - b[0]);
+    for (let i = 0; i < 22; i++) {
+      const x = i % 2 ? rnd() * 49 + 606 : rnd() * 49 + 25,
+        y = i % 4 < 2 ? 431 : 563;
+      stones.push(
+        `<path d="M${~~x} ${~~(y + 17 * rnd())}l5-10 13-2 5 7-1 7-21 1Z" fill="#b2b897" stroke="#667255" stroke-width="2"/>`,
+      );
+    }
+    return `<svg viewBox="0 0 680 1000" preserveAspectRatio="none" width="100%" height="100%">
+       <defs>
+        <g id="fir">
+         <ellipse rx="32" ry="18" fill="#315c39" opacity=".55"/>
+         <path d="M-6-29h12V4H-6z" fill="#875f32" stroke="#424929" stroke-width="3"/>
+         <g stroke="#2d623e" stroke-width="3" stroke-linejoin="round">
+          <path fill="#508349" d="M0-73l32 56-12-1 6 8Q0 4-26-10l5-8-12 1Z"/>
+          <path fill="#78a94c" d="M0-91l26 50-9-1 5 10Q0-21-22-32l5-10-9 1Z"/>
+          <path fill="#aecf54" d="M0-94l17 36-9-3 3 8-14-6-14 4Z"/>
+         </g>
+        </g>
+        <g id="bush" stroke="#356540" stroke-width="3">
+          <path d="M-30 1q-20-24 0-32-2-24 26-20 28-14 35 15 18 10 4 32Q10 13-30 1Z" fill="#518940"/>
+          <path d="M-32-12q-13-18 5-23 1-17 20-14 26-14 31 10 16 2 8 20l-15-2-5 11-13-5-17 9-4-10Z" fill="#8bb749"/>
+          <path d="M-21-33q6-14 17-10l-1 10-13 6M1-40l11 10 4-8" fill="#c9d961" stroke="none"/>
+          <g fill="#ffda6e" stroke-width="1"><circle cx="13" cy="-15" r="4"/><circle cx="21" cy="-20" r="4"/></g>
+        </g>
+       </defs>
+       <rect width="680" height="1000" fill="#a3c862"/>
+       <path d="M315 0h65l-10 330 26 90-14 282-16 298h-60l10-300-29-201 39-158Z" fill="#ded38b" opacity=".58"/>
+       ${flecks.join('')}
+       <path fill="#628e47" d="M0 425Q120 445 240 430T495 430T700 432V563Q525 576 339 568T0 570Z"/>
+       <path fill="#58b6b7" stroke="#347d83" stroke-width="6" d="M0 443Q120 463 240 448T495 448T700 450V552Q525 565 339 557T0 559Z"/>
+       ${waters.join('')}${stones.join('')}
+       <path fill="#88502d" d="M299 425h81v146h-81Z"/>${planks.join('')}
+       ${trees.map((t) => t[1]).join('')}
+       <rect x="87" y="47" width="506" height="906" rx="13" stroke="#496338" stroke-width="7" fill="none"/>
+     </svg>`;
+  }
+  window.TankArt = { icon, emblem, piece, landscape };
+})();
+
+</script>
+<script>
+(() => {
+  'use strict';
+  const A = window.TankAI,
+    { icon, piece, emblem, landscape } = window.TankArt;
+  const $ = (id) => document.getElementById(id);
+  const query = (s) => Array.from(document.querySelectorAll(s));
+  const label = { red: '紅隊', blue: '藍隊' };
+  const other = (t) => (t === 'red' ? 'blue' : 'red');
+  const coord = (i) => 'ABCDE'[i % 5] + (1 + Math.floor(i / 5));
+  const msg = {
+    move: '拖曳角色，或先點角色再點空格。',
+    tank: '點擊角色切換坦克或英雄。坦克不能兼任風舞。',
+    wind: '點選普通英雄加入或取消戰前風舞。',
+    erase: '點擊要移除的角色。',
+    red: '在第 1 至 4 行放置，再點一次移除。',
+    blue: '在第 6 至 9 行放置，再點一次移除。',
+  };
+  const short = {
+    count: '嘲諷',
+    steps: '步數',
+    forward: '前進',
+    teammates: '隊友距離',
+    enemiesDist: '敵人距離',
+  };
+  const prop = {
+    count: 'tauntCount',
+    steps: 'steps',
+    forward: 'forward',
+    teammates: 'teammateDist',
+    enemiesDist: 'enemyDist',
+  };
+  const fullInfo = {
+    count: '嘲諷人數越多越好',
+    steps: '移動步數越少越好',
+    forward: '朝敵方推進越遠越好',
+    teammates: '與所有隊友的距離總和越小越好',
+    enemiesDist: '與所有敵人的距離總和越大越好',
+  };
+  const grid = $('board'),
+    dialog = $('box'),
+    content = $('content');
+  const prefersReduced = matchMedia('(prefers-reduced-motion: reduce)');
+  function newMatch(state = A.windExample(), team = 'red', rules = A.defaultStrategies(), classic = false) {
+    return { state, start: state, team, startTeam: team, rules, log: [], classic };
+  }
+  function tankPreview(state = game.state, team = game.team) {
+    return A.preview(state, team, game.rules, game.classic);
+  }
+  function pending(team) {
+    return A.pendingWind(game.state).filter(i => !team || game.state.grid[i].type === team);
+  }
+  // Undefined selects a pending dancer automatically, null explicitly previews a tank.
+  function planAction() {
+    const { state, team, focus } = game;
+    const i = focus === undefined ? pending(team)[0] : focus;
+    if (i == null) return tankPreview();
+    const u = state.grid[i];
+    if (u.windCaster) return A.windPreview(state, i, game.site);
+    return { kind: 'hero', team, from: i, status: 'pass', ties: [], best: null, limit: A.moveLimit(u) };
+  }
+  function actorOptions() {
+    const { state, team } = game;
+    const tank = A.nextTank(state, team);
+    const waiting = pending();
+    const select = $('actor');
+    const options = [new Option(tank ? '坦克 T' + tank.id + ' · ' + coord(tank.idx) : '坦克未配置', '')];
+    const allowed = waiting.length ? pending(team) : state.grid.flatMap((u,i) =>
+      u.type === team && !u.tankId && (u.windCaster || u.windTurns) ? [i] : []);
+    for (const i of allowed) {
+      const u = state.grid[i];
+      const title = waiting.length ? '戰前風舞' : !u.windCaster ? '英雄' : u.cooldown ? '風舞冷卻' : '速行風舞';
+      options.push(new Option(title + ' · ' + coord(i) + (u.windTurns ? '（加速 ' + u.windTurns + '）' : ''), String(i)));
+    }
+    select.replaceChildren(...options);
+    select.value = preview.kind ? String(preview.from) : '';
+    $('actor-row').hidden = options.length <= 1;
+    $('modernize').hidden = !game.classic;
+  }
+  let game = newMatch(),
+    mode = 'move',
+    selected = null,
+    preview;
+  let undo = [],
+    redo = [],
+    toastTimer,
+    drag;
+  const cells = [];
+  function toast(text) {
+    $('toast').textContent = text;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => ($('toast').textContent = ''), 2800);
+  }
+  // Only the simulation changes state. A preview and its highlights have no side effects.
+  function change(next) {
+    undo.push(game);
+    if (undo.length > 120) undo.shift();
+    redo = [];
+    game = next;
+    selected = null;
+    render();
+  }
+  function travel(back) {
+    const from = back ? undo : redo,
+      to = back ? redo : undo;
+    if (!from.length) return;
+    to.push(game);
+    game = from.pop();
+    selected = null;
+    render();
+    toast(back ? '已復原' : '已重做');
+  }
+  function replaceBoard(state, team = game.team, rules = game.rules, classic = game.classic) {
+    const reset = game.log.length > 0;
+    change(newMatch(state, team, rules, classic));
+    if (reset) toast('陣型已更新，行動從第 0 動開始。可按復原返回。');
+  }
+  function edit(i) {
+    const { state } = game;
+    if (mode === 'move') {
+      if (selected !== null && !state.grid[i].type) {
+        replaceBoard(A.relocate(state, selected, i));
+        return;
+      }
+      if (!state.grid[i].type) {
+        toast('先選取要移動的角色。');
+        return;
+      }
+      selected = selected === i ? null : i;
+      refreshBoard();
+      return;
+    }
+    const next = A.edit(state, i, mode);
+    if (next === state) {
+      toast(msg[mode]);
+      return;
+    }
+    if (mode === 'wind') {
+      replaceBoard(next, next.grid[i].type, game.rules, false);
+      if (next.grid[i].windCaster) {
+        game = { ...game, focus: i };
+        render();
+      }
+      setMode('move');
+    } else replaceBoard(next);
+  }
+  function setMode(value) {
+    selected = null;
+    mode = value;
+    query('[data-mode]').forEach((el) => el.setAttribute('aria-pressed', el.dataset.mode === mode));
+    refreshBoard();
+    if (innerWidth <= 719) {
+      scrollToPanel('battlefield');
+      toast(msg[mode]);
+    }
+  }
+
+  function act() {
+    if (preview.kind) return actHero();
+    if (pending().length) {
+      const i = pending(game.team)[0] ?? pending()[0];
+      game = { ...game, team: game.state.grid[i].type, focus: i, site: null };
+      selected = null;
+      render();
+      return;
+    }
+    const result = A.act(game.state, game.team, game.rules, game.classic);
+    if (result.state === game.state) {
+      toast(issue(result));
+      return;
+    }
+    const { team, from, tankId, best, active, taunterIdx } = result;
+    const record = { team, from, tankId, best, active, taunterIdx, limit: result.limit, windTurns: result.windTurns, num: result.state.action };
+    const nextTeam = A.nextTank(result.state, other(team)) ? other(team) : team;
+    change({ ...game, team: nextTeam, focus: undefined, site: null, state: result.state, log: [record, ...game.log].slice(0, 120) });
+    if (!best) toast(label[team] + ' T' + tankId + ' 無合法落點，已跳過。');
+    else {
+      const cell = cells[best.idx],
+        unit = cell.querySelector('.actor');
+      if (!prefersReduced.matches && unit && best.idx !== from) {
+        const a = cell.getBoundingClientRect(),
+          b = cells[from].getBoundingClientRect();
+        unit.animate(
+          [
+            { transform: `translate(${b.left - a.left}px,${b.top - a.top}px)` },
+            { transform: 'translate(0,0)' },
+          ],
+          { duration: 240, easing: 'ease-out' },
+        );
+      }
+      if (innerWidth <= 719)
+        toast(
+          label[team] +
+            ' T' +
+            tankId +
+            '　' +
+            coord(from) +
+            ' → ' +
+            coord(best.idx) +
+            '　嘲諷 ' +
+            best.tauntCount +
+            ' 人',
+        );
+    }
+  }
+
+  function actHero() {
+    const { from, team, best, opening, limit, here } = preview;
+    const state = best ? A.windAct(game.state, from, game.site).state : A.finishHero(game.state, from);
+    if (state === game.state) return;
+    const record = { kind: preview.kind, team, from, best, opening, manual: preview.manual, limit, here, num: state.action };
+    const wait = A.pendingWind(state);
+    const next = wait.find(i => state.grid[i].type === team) ?? wait[0];
+    const after = next != null ? state.grid[next].type : opening ? game.startTeam : team;
+    change({ ...game, team: after, focus: next, site: null, state, log: [record, ...game.log].slice(0, 120) });
+    if (best) {
+      toast('速行風舞 · ' + coord(best.idx) + ' 施放，自己與 ' + best.allies.length + ' 名隊友移動力 +2');
+      if (!prefersReduced.matches) {
+        for (const i of [best.idx, ...best.allies])
+          cells[i].querySelector('.actor').animate(
+            [{ filter: 'brightness(1.7) drop-shadow(0 0 7px #45efbe)' }, { filter: 'none' }],
+            { duration: 590 });
+      }
+    } else toast(coord(from) + ' 的自身回合已結束');
+  }
+  function issue(p) {
+    if (p.status === 'noTank') return label[p.team] + '沒有坦克。選「設為坦克」再點一名英雄。';
+    if (p.status === 'noEnemy') return '場上沒有敵人。請先放置' + label[other(p.team)] + '英雄。';
+    return p.taunterIdx !== null
+      ? '受到嘲諷，無法在 ' + p.limit + ' 步內緊鄰嘲諷者。'
+      : p.limit + ' 步內找不到能嘲諷敵人的空格。';
+  }
+  function explanation(p) {
+    if (!p.best) return issue(p);
+    const pre = p.taunterIdx === null ? '' : '受嘲諷，須緊鄰 ' + coord(p.taunterIdx) + '。';
+    if (!p.active.length) return pre + '所有策略已關閉，依格序選擇第一個合法落點。';
+    let pool = p.candidates;
+    if (pool.length === 1) return pre + '只有 ' + coord(p.best.idx) + ' 符合行動條件。';
+    for (const id of p.active) {
+      const key = prop[id];
+      const next = pool.filter((c) => c[key] === p.best[key]);
+      if (next.length === 1) {
+        const note = {
+          count: '只有這格能嘲諷 ' + p.best.tauntCount + ' 人',
+          steps: '這格只需 ' + p.best.steps + ' 步，移動最少',
+          forward: '這格最靠近敵方底線',
+          teammates: '這格與隊友的距離總和最小',
+          enemiesDist: '這格與敵人的距離總和最大',
+        };
+        if (id === 'steps' && p.active[0] === 'count')
+          return (
+            pre +
+            pool.length +
+            ' 格可嘲諷 ' +
+            p.best.tauntCount +
+            ' 人，' +
+            coord(p.best.idx) +
+            (p.best.steps ? ' 最近。' : ' 可原地嘲諷。')
+          );
+        return pre + (pool.length !== p.candidates.length ? pool.length + ' 格同分，' : '') + note[id] + '。';
+      }
+      pool = next;
+    }
+    return pre + pool.length + ' 格所有條件同分，按格序選 ' + coord(p.best.idx) + '。';
+  }
+  function windForecast(p) {
+    const tank = A.nextTank(game.state, p.team);
+    if (!tank) return '';
+    const before = tankPreview();
+    const after = tankPreview(A.windAct(game.state, p.from, game.site).state);
+    const line = (x) => x.best ? coord(x.best.idx) + ' · ' + x.best.tauntCount + ' 人' : '無落點';
+    return '<div class="forecast"><b>坦克 T' + tank.id + ' 嘲諷預測</b>' +
+      '<div><span>施放前 · ' + before.limit + ' 步</span><strong>' + line(before) + '</strong></div>' +
+      '<div><span>施放後 · ' + after.limit + ' 步</span><strong>' + line(after) + '</strong></div></div>';
+  }
+  function heroUI(p) {
+    const b = p.best, act = $('act');
+    act.disabled = false;
+    act.className = 'wind';
+    if (!b) {
+      act.innerHTML = icon('check') + '結束自身回合';
+      const u = game.state.grid[p.from];
+      $('summary').innerHTML = '<p id="why">' + coord(p.from) + (u.cooldown ? ' 風舞冷卻中。' : ' 暫不施放戰技。') +
+        '只結算本人的加速與冷卻，剩餘加速 ' + (u.windTurns || 0) + ' 回合。</p>';
+      return;
+    }
+    act.innerHTML = icon('play') + (p.opening ? '施放戰前風舞' : '施放速行風舞');
+    const positions = b.allies.map(coord).join('、');
+    const desc = b.steps ? '走 ' + b.steps + ' 步至 ' + coord(b.idx) : '留在 ' + coord(b.idx);
+    $('summary').innerHTML =
+      '<div class="wind-metrics"><b>' + coord(p.from) + ' → ' + coord(b.idx) + '</b><span>' +
+      b.steps + ' / ' + p.limit + ' 步</span><b>隊友 ' + p.here + ' → ' + b.allies.length + ' 人</b></div>' +
+      '<p id="why">' + desc + '，' + (positions ? '自己與 ' + positions : '自己') +
+      ' 移動力 +2，持續 2 個自身回合。' + (p.manual ? '手選落點，原建議 ' + coord(p.automatic.idx) + '。' :
+      p.ties.length > 1 ? '同人數暫選步數較少的格子。' : '') + '</p>' +
+      windForecast(p);
+  }
+  function previewUI() {
+    const p = preview,
+      b = p.best;
+    query('[data-team]').forEach((el) => {
+      const team = el.dataset.team,
+        tank = A.nextTank(game.state, team);
+      el.innerHTML = piece(team, true) + label[team] + (tank ? ' T' + tank.id : '');
+      el.setAttribute('aria-pressed', team === game.team);
+    });
+    actorOptions();
+    $('range-label').textContent = p.kind ? '風舞範圍' : '嘲諷範圍';
+    $('landing-label').textContent = p.kind ? '風舞施放格' : '預計落點';
+    $('legend-end').innerHTML = p.kind ? '<i class="boost"></i>加速對象' : '<i class="angered"></i>受嘲諷';
+    $('compare').disabled = !b;
+    $('compare').lastChild.textContent = p.kind ? '選施放格' : '候選格';
+    if (p.kind) return heroUI(p);
+    const action = $('act');
+    action.disabled = p.status === 'noEnemy' || p.status === 'noTank';
+    action.className = p.team;
+    action.innerHTML =
+      icon('play') +
+      (p.status === 'blocked' ? '跳過 ' + label[p.team] + ' T' + p.tankId : '執行' + label[p.team] + '行動');
+    if (pending().length) {
+      action.className = 'wind';
+      action.disabled = false;
+      action.innerHTML = icon('eye') + '先預覽戰前風舞';
+    }
+    const main = b
+      ? `<div class="metrics">
+      <div class="metric"><span>${icon('marker')}移動位置</span><b>${coord(p.from)} ${icon('arrow')}<strong>${coord(b.idx)}</strong>${b.steps ? '' : ' 原地'}</b></div>
+      <div class="metric"><span>${icon('boots')}移動</span><b>${b.steps}/${p.limit} 步</b></div>
+      <div class="metric"><span>${icon('target')}嘲諷</span><b>${b.tauntCount} 人</b></div>
+    </div>`
+      : '';
+    const buff = p.windTurns ? '<div class="buff-line">速行風舞 +2 步 · 剩 ' + p.windTurns + ' 個自身回合</div>' : '';
+    $('summary').innerHTML = buff + main + '<p id="why">' + explanation(p) + '</p>';
+  }
+  function routes() {
+    const point = (i) => [(i % 5) * 100 + 50, Math.floor(i / 5) * 100 + 50];
+    const arrow = (from, to, color, width) => {
+      if (from === to) return '';
+      const [x, y] = point(from),
+        [u, v] = point(to);
+      const len = Math.hypot(x - u, y - v);
+      const angle = (Math.atan2(v - y, u - x) * 180) / Math.PI;
+      return `<g transform="translate(${x},${y}) rotate(${angle})" fill="${color}" stroke="${color}">
+      <path d="M36 0H${len - 35}" stroke-width="${width}" stroke-linecap="round" stroke-dasharray="6 10"/>
+      <path d="M${len - 25} 0l-21-13 4 13-4 13Z" stroke-linejoin="round" stroke-width="3"/></g>`;
+    };
+    let lines = '';
+    for (const [name, tr] of Object.entries(game.state.trails)) {
+      if (tr && tr.from !== tr.to) {
+        const [x, y] = point(tr.from);
+        const color = name === 'red' ? '#c7353e' : '#205abc';
+        lines += arrow(tr.from, tr.to, color, 5);
+        if (!game.state.grid[tr.from].type && tr.from !== preview.best?.idx)
+          lines += `<circle cx="${x}" cy="${y}" r="27" fill="#ffffffe0" stroke="${color}" stroke-dasharray="6 4" stroke-width="3"/><text x="${x}" y="${y + 10}" text-anchor="middle" fill="${color}" font-size="29" font-weight="bold">${tr.actionId}</text>`;
+      }
+    }
+    if (preview.best && selected === null) lines += arrow(preview.from, preview.best.idx, preview.kind ? '#075f55' : '#885300', 7);
+    $('routes').innerHTML = lines;
+  }
+  function refreshBoard() {
+    $('hint').textContent =
+      selected === null ? msg[mode] : '已選取 ' + coord(selected) + '，點空格移動或再點取消。';
+    const { best, ties } = preview;
+    grid.classList.toggle('wind-preview', !!preview.kind);
+    const showing = best && selected === null;
+    const inside = (i) =>
+      showing && $('show-range').checked && i >= 0 && i < 45 && A.distance(i, best.idx) <= A.RADIUS;
+    cells.forEach((cell, i) => {
+      const u = game.state.grid[i],
+        col = i % 5;
+      const classes = ['cell'];
+      if (Math.floor(i / 5) === 4) classes.push('water');
+      if (i === selected) classes.push('pick');
+      if (mode === 'red' && i < 20) classes.push('redarea');
+      if (mode === 'blue' && i >= 25) classes.push('bluearea');
+      const target = showing && best.idx === i;
+      const tied = showing && $('show-ties').checked && ties.includes(i) && !target;
+      if (tied) classes.push('tied');
+      if (target) classes.push('landing');
+      const affected = showing && preview.kind && best.allies.includes(i);
+      if (affected) classes.push('affected');
+      if (inside(i)) {
+        classes.push('in-range');
+        const sides = [inside(i - 5), col < 4 && inside(i + 1), inside(i + 5), col > 0 && inside(i - 1)];
+        cell.style.setProperty('--edges', sides.map((e) => (e ? '0' : '2px')).join(' '));
+      }
+      cell.className = classes.join(' ');
+      const name = u.type ? label[u.type] + (u.tankId ? '坦克 T' + u.tankId : '英雄') : '空格';
+      const taunt = u.taunted
+        ? '，第 ' +
+          u.tauntedByAction +
+          ' 動受' +
+          label[u.tauntedByTank.team] +
+          ' T' +
+          u.tauntedByTank.id +
+          ' 嘲諷'
+        : '';
+      const skill = (u.windCaster ? '，風舞鬥士' : '') + (u.windTurns ? '，加速剩 ' + u.windTurns + ' 回合' : '');
+      const note = coord(i) + ' ' + name + skill + (affected ? '，預計獲得風舞' : '') + taunt + (target ? '，預計落點' : tied ? '，同分格' : '');
+      cell.setAttribute('aria-label', note);
+      cell.title = note;
+      const parts = [];
+      if (target) parts.push('<span class="reticle ' + (u.type ? 'stay' : '') + '"></span>');
+      if (u.type)
+        parts.push(`<span class="actor ${u.type}" aria-hidden="true">${piece(u.type, u.tankId, u.windCaster ? 3 : (u.look ?? i % 3))}
+          ${u.tankId ? '<span class="teamid">T' + u.tankId + '</span>' : ''}
+          ${u.windTurns ? '<span class="buff">↑' + u.windTurns + '</span>' : affected ? '<span class="buff prospect">+2</span>' : ''}
+          ${u.taunted ? '<span class="anger">!</span>' : ''}
+          ${u.actionId ? '<span class="badge">' + u.actionId + '</span>' : ''}
+        </span>`);
+      const art = parts.join('');
+      if (cell._art !== art) {
+        cell.innerHTML = art;
+        cell._art = art;
+      }
+    });
+    routes();
+  }
+
+  function ruleUI() {
+    const list = $('priorities');
+    list.innerHTML = game.rules
+      .map(
+        (r, i) => `<li class="rule ${r.enabled ? '' : 'off'}" data-pos="${i}">
+      <button class="grip" aria-label="調整${r.name}的順位" title="拖曳、點按或使用上下鍵排序">${icon('drag')}<span class="rank">${i + 1}</span></button>
+      <label title="${fullInfo[r.id]}">${r.name}<input role="switch" type="checkbox" ${r.enabled ? 'checked' : ''}></label>
+    </li>`,
+      )
+      .join('');
+    query('.rule').forEach((el, i) => {
+      const grip = el.querySelector('.grip');
+      grip.onclick = () => rankDialog(i);
+      grip.onkeydown = (e) => {
+        if (!['ArrowUp', 'ArrowDown'].includes(e.key)) return;
+        e.preventDefault();
+        reorder(i, i + (e.key === 'ArrowDown' ? 1 : -1));
+      };
+      grip.onpointerdown = (e) => startDrag(e, 'rule', i, el);
+      el.querySelector('input').onchange = () => {
+        change({ ...game, rules: game.rules.map((r, j) => (j === i ? { ...r, enabled: !r.enabled } : r)) });
+        query('.rule input')[i].focus({ preventScroll: true });
+      };
+    });
+  }
+  function reorder(i, j) {
+    if (i === j || j < 0 || j >= 5) return;
+    const rules = game.rules.slice();
+    rules.splice(j, 0, ...rules.splice(i, 1));
+    change({ ...game, rules });
+    query('.grip')[j].focus({ preventScroll: true });
+  }
+  function records() {
+    $('record-count').textContent = game.state.action > 120 ? '最近 120 動' : game.log.length + ' 筆';
+    $('records').innerHTML = game.log.length
+      ? game.log
+          .map((r) => {
+            const b = r.best;
+            if (r.kind) {
+              const header = r.opening ? '戰前' : '#' + r.num;
+              const what = b ? '風舞' : '回合結束';
+              const where = coord(r.from) + (b ? ' → ' + coord(b.idx) : '');
+              const info = b ? (r.manual ? '手動選格。' : '自動選格。') + '加速自己' + (b.allies.length ? '、' + b.allies.map(coord).join('、') : '') +
+                '。同一效果移動力只加 2 步。' : '僅結算該角色的自身回合。';
+              return '<details class="entry"><summary>' + piece(r.team, false, r.kind === 'wind' ? 3 : 0) +
+                '<strong class="' + r.team + '">' + header + ' ' + label[r.team] + ' ' + what + '</strong> ' + where +
+                '</summary>' + (b ? '<p class="hint">移動 ' + b.steps + '/' + r.limit + ' 步 · 覆蓋隊友 ' +
+                  r.here + ' → ' + b.allies.length + ' 人</p>' : '') + '<div class="meta">' + info + '</div></details>';
             }
-            snapshotState = null; renderGrid();
+            const info = b ? r.active.map((id) => short[id] + ' ' + b[prop[id]]).join(' → ') : '';
+            return `<details class="entry"><summary>${piece(r.team, true)}<strong class="${r.team}">#${r.num} ${label[r.team]} T${r.tankId}</strong> ${b ? coord(r.from) + ' → ' + coord(b.idx) : '跳過'}</summary>
+        <p class="hint">${b ? '移動 ' + b.steps + '/' + r.limit + ' 步' + (r.windTurns ? '（風舞）' : '') + ' · 嘲諷 ' + b.tauntCount + ' 人' : '沒有合法落點'}</p>
+        <div class="meta">${b ? '受嘲諷格 ' + b.tList.map(coord).join('、') + '<br>' + (info || '依格序決定') : issue(r)}</div>
+      </details>`;
+          })
+          .join('')
+      : `<div class="empty">
+      <svg viewBox="0 0 76 62" aria-hidden="true"><g stroke="#7b917c" stroke-width="2" stroke-linejoin="round" stroke-linecap="round">
+      <path fill="#e0e9db" d="M17 12l32-6 9 44-33 6z"/><path fill="#fff9dc" d="M24 13l34 4-5 39-34-4z"/>
+      <path fill="#a2c4ab" d="M35 16l1-6 5 1q3-8 7 1l5 1-1 6z"/><path d="M30 26l17 2M29 33l16 2M28 40l11 2M9 28l-3-2M13 18l-4-4M65 13l3-4M66 21l5-1"/>
+      </g></svg><b>等待第一步行動</b><span>每次行動的落點與嘲諷對象會記在這裡。</span></div>`;
+    $('records').scrollTop = 0;
+  }
+  function render() {
+    preview = planAction();
+    $('turn-label').innerHTML = icon('flag') + (pending().length ? '戰前準備' :
+      '第 <b id="turn">' + game.state.action + '</b> 動');
+    $('undo').disabled = !undo.length;
+    $('redo').disabled = !redo.length;
+    $('restore').disabled = game.log.length === 0;
+    $('clear').disabled = game.state.grid.every((u) => !u.type);
+    refreshBoard();
+    ruleUI();
+    previewUI();
+    const quick = $('quick-act');
+    quick.hidden = false;
+    quick.disabled = $('act').disabled;
+    quick.textContent = preview.kind ? preview.best ? '施放' : '結算' :
+      pending().length ? '風舞' : preview.status === 'blocked' ? '跳過' : label[game.team] + '動';
+    quick.setAttribute('aria-label', $('act').textContent);
+    records();
+  }
+  // Pointer capture keeps touch and mouse gestures together even outside a cell.
+  function startDrag(e, kind, i, el) {
+    if (e.button !== 0 || drag || !e.isPrimary) return;
+    drag = { kind, i, el, x: e.clientX, y: e.clientY, id: e.pointerId, over: null, ghost: null };
+    e.currentTarget.setPointerCapture(e.pointerId);
+  }
+  // Keep a completed piece drag from swallowing the next tap on touch screens.
+  for (const area of [grid, $('priorities')])
+    area.addEventListener(
+      'touchmove',
+      (e) => {
+        if (drag && e.cancelable && e.target.closest('.actor,.grip')) e.preventDefault();
+      },
+      { passive: false },
+    );
+  document.addEventListener('pointermove', (e) => {
+    if (!drag || drag.id !== e.pointerId) return;
+    const d = drag,
+      rule = d.kind === 'rule';
+    if (!d.ghost) {
+      if (Math.hypot(e.clientX - d.x, e.clientY - d.y) < 7) return;
+      d.ghost = d.el.cloneNode(true);
+      d.ghost.classList.add('floating');
+      d.ghost.setAttribute('aria-hidden', 'true');
+      const width = d.el.getBoundingClientRect().width;
+      d.ghost.style.width = width + 'px';
+      if (!rule) d.ghost.style.containerType = 'inline-size';
+      document.body.appendChild(d.ghost);
+      d.el.style.opacity = '.4';
+    }
+    d.ghost.style.left = e.clientX + 'px';
+    d.ghost.style.top = e.clientY + 'px';
+    d.over?.classList.remove('drop', 'over');
+    d.over = document
+      .elementFromPoint(e.clientX, e.clientY)
+      ?.closest(rule ? '#priorities .rule' : '#board .cell');
+    if (!rule && d.over && game.state.grid[+d.over.dataset.i].type) d.over = null;
+    d.over?.classList.add(rule ? 'over' : 'drop');
+  });
+  function endDrag(e, cancel) {
+    if (!drag || (e && e.pointerId !== drag.id)) return;
+    const d = drag;
+    drag = null;
+    if (!d.ghost) return;
+    d.ghost.remove();
+    d.el.style.opacity = '';
+    const stop = (ev) => {
+      if (ev.pointerId !== undefined && ev.pointerId !== d.id) return;
+      ev.preventDefault();
+      ev.stopImmediatePropagation();
+    };
+    document.addEventListener('click', stop, { capture: true, once: true });
+    const off = () => document.removeEventListener('click', stop, true);
+    document.addEventListener('pointerdown', off, { capture: true, once: true });
+    setTimeout(off, 350);
+    if (!d.over) return;
+    d.over.classList.remove('over', 'drop');
+    if (cancel) return;
+    if (d.kind === 'rule') {
+      reorder(d.i, +d.over.dataset.pos);
+      return;
+    }
+    const next = A.relocate(game.state, d.i, +d.over.dataset.i);
+    if (next !== game.state) replaceBoard(next);
+  }
+  document.addEventListener('pointerup', (e) => endDrag(e, false));
+  document.addEventListener('pointercancel', (e) => endDrag(e, true));
+  window.addEventListener('blur', () => endDrag(null, true));
+
+  function show(title, html, wide = false) {
+    $('box-title').textContent = title;
+    dialog.classList.toggle('wide', wide);
+    content.innerHTML = html;
+    if (!dialog.open) dialog.showModal();
+    dialog.scrollTop = 0;
+  }
+  function rankDialog(i) {
+    const rule = game.rules[i];
+    show(
+      rule.name,
+      '<p>' +
+        fullInfo[rule.id] +
+        '。請選擇新順位。</p><div class="row" id="ranks">' +
+        game.rules
+          .map((s, j) => '<button ' + (i === j ? 'class="primary"' : '') + '>' + (j + 1) + '</button>')
+          .join('') +
+        '</div>',
+    );
+    query('#ranks button').forEach(
+      (b, j) =>
+        (b.onclick = () => {
+          dialog.close();
+          reorder(i, j);
+        }),
+    );
+  }
+  function compare() {
+    const p = preview;
+    if (!p.best) return;
+    if (p.kind) {
+      show('風舞施放格 · ' + label[p.team] + ' ' + coord(p.from),
+        '<p>施放前可走 ' + p.limit + ' 步。以落點為中心，計算三格內的隊友，自己另計。' +
+        '點選座標可改試其他落點，確認施放後才會移動。</p>' +
+        '<button id="auto-site" class="primary">自動選格 · ' + coord(p.automatic.idx) + '</button>' +
+        '<table><thead><tr><th>落點</th><th>步數</th><th>隊友</th><th>受益位置</th></tr></thead><tbody>' +
+        p.candidates.map(b => '<tr class="' + (b.idx === p.best.idx ? 'best' : p.ties.includes(b.idx) ? 'equal' : '') +
+          '"><td><button class="site" data-site="' + b.idx + '">' + coord(b.idx) + '</button></td><td>' + b.steps + '</td><td>' + b.allies.length +
+          '</td><td>' + (b.allies.map(coord).join('、') || '只有自己') + '</td></tr>').join('') +
+        '</tbody></table>', true);
+      const pick = site => {
+        dialog.close();
+        selected = null;
+        game = { ...game, site };
+        render();
+      };
+      $('auto-site').onclick = () => pick(null);
+      query('.site').forEach(el => el.onclick = () => pick(Number(el.dataset.site)));
+      return;
+    }
+    const order = [...p.active, ...Object.keys(prop).filter((id) => !p.active.includes(id))];
+    show(
+      '候選落點 · ' + label[p.team] + ' T' + p.tankId,
+      `<p>共 ${p.candidates.length} 格，${explanation(p)}</p>
+      <p class="hint">依當前策略排序，綠色是最佳落點。淺底是與它在前兩項啟用策略同分的格子。括號內的欄位未參與排序。</p>
+      <table><thead><tr><th>落點</th>${order.map((id) => '<th>' + (!p.active.includes(id) ? '(' + short[id] + ')' : short[id]) + '</th>').join('')}</tr></thead>
+      <tbody>${p.candidates.map((b) => `<tr class="${b.idx === p.best.idx ? 'best' : p.ties.includes(b.idx) ? 'equal' : ''}"><td>${coord(b.idx)}</td>${order.map((id) => '<td>' + b[prop[id]] + '</td>').join('')}</tr>`).join('')}</tbody></table>
+      <p class="hint">前進以敵方底線為正方向。隊友及敵人距離均為與每一人的距離相加。所有策略同分時，按 A1 至 E1、A2 至 E2 的順序往下選格。</p>`,
+      true,
+    );
+  }
+
+  // Encode only formation + strategy settings. No player data or third-party service.
+  const storeKey = 'tank-move.v34.formations';
+  const encode = () => window.TankForms.encode(game);
+  function decode(text) {
+    const f = window.TankForms.decode(text);
+    return f && newMatch(f.state, f.team, f.rules, f.classic);
+  }
+  function error(text) {
+    $('error').textContent = text;
+  }
+  const errBox = '<div class="form-error" id="error" role="alert"></div>';
+  const scopeNote = '包含目前站位、角色、行動方和策略。載入時重新開局，風舞會重新選格，暫時狀態不保留。';
+  function readSlots() {
+    try {
+      const slots = JSON.parse(localStorage.getItem(storeKey) || '[]');
+      return Array.isArray(slots)
+        ? slots.filter((s) => s && typeof s.name === 'string' && typeof s.code === 'string')
+        : [];
+    } catch {
+      return [];
+    }
+  }
+  function save() {
+    show(
+      '儲存陣型',
+      `<p class="hint">儲存在這個瀏覽器。${scopeNote}</p><label for="save-name">陣型名稱</label><input id="save-name" maxlength="32" placeholder="例如　雙坦前排"><button class="primary" id="confirm-save">儲存到我的陣型</button>` +
+        errBox,
+    );
+    const input = $('save-name');
+    input.focus();
+    $('confirm-save').onclick = () => {
+      const name = input.value.trim(),
+        slots = readSlots();
+      if (!name) return error('請輸入陣型名稱。');
+      if (slots.some((s) => s.name === name)) return error('名稱已使用，請換一個名稱。');
+      try {
+        localStorage.setItem(storeKey, JSON.stringify([{ name, code: encode() }, ...slots]));
+      } catch {
+        return error('瀏覽器未能儲存，請改用分享陣型複製代碼。');
+      }
+      dialog.close();
+      toast('已儲存「' + name + '」');
+    };
+    input.onkeydown = (e) => {
+      if (e.key === 'Enter' && !e.isComposing) $('confirm-save').click();
+    };
+  }
+  function importGame(code) {
+    const next = decode(code);
+    if (!next) return error('無法讀取陣型，請檢查代碼是否完整。');
+    dialog.close();
+    change(next);
+    scrollToPanel('battlefield');
+    toast('已載入陣型與策略');
+  }
+  function load() {
+    const slots = readSlots();
+    show(
+      '我的陣型',
+      `<div id="saved"></div><label for="paste">從連結或代碼載入</label>
+      <textarea id="paste" placeholder="貼上陣型代碼或分享連結"></textarea>
+      <button class="primary" id="import">載入陣型</button><p class="hint">${scopeNote}</p>` + errBox,
+    );
+    if (!slots.length) $('saved').textContent = '這個瀏覽器還沒有儲存陣型。';
+    slots.forEach((slot, i) => {
+      const item = document.createElement('div');
+      item.className = 'row';
+      item.innerHTML =
+        '<button class="slot"></button><button class="square" aria-label="移除儲存的陣型">' +
+        icon('trash') +
+        '</button>';
+      item.firstChild.textContent = slot.name;
+      item.firstChild.onclick = () => importGame(slot.code);
+      item.lastChild.onclick = () => {
+        if (!confirm('要移除「' + slot.name + '」嗎？')) return;
+        try {
+          localStorage.setItem(storeKey, JSON.stringify(slots.filter((_, j) => j !== i)));
+          load();
+        } catch {
+          error('未能修改瀏覽器儲存。');
         }
+      };
+      $('saved').appendChild(item);
+    });
+    $('import').onclick = () => importGame($('paste').value);
+  }
+  function share() {
+    const online = /^https?:$/.test(location.protocol);
+    const value = (online ? location.origin + location.pathname + '#' : '') + encode();
+    const type = online ? '連結' : '代碼';
+    show(
+      '分享陣型',
+      `<p>${scopeNote}</p>
+      <textarea aria-label="陣型${type}" readonly id="code"></textarea>
+      <button class="primary" id="copy">複製${type}</button>
+      <p class="hint">${online ? '以網址開啟即可載入。' : '在另一台裝置開啟 V35，從「我的陣型」貼上代碼。'}</p>` +
+        errBox,
+    );
+    $('code').value = value;
+    $('copy').onclick = async () => {
+      $('code').select();
+      let ok = false;
+      try {
+        await navigator.clipboard.writeText(value);
+        ok = true;
+      } catch {
+        try {
+          ok = document.execCommand('copy');
+        } catch {}
+      }
+      if (ok) {
+        $('copy').textContent = '已複製' + type;
+        error('');
+      } else error('請長按選取的內容，手動複製。');
+    };
+  }
+  function help() {
+    show(
+      '如何模擬坦克行動',
+      `<h3>1　編輯陣型</h3>
+      <p>紅隊英雄可放在第 1 至 4 行，藍隊在第 6 至 9 行。同色再點一次可移除。用「移動」將角色放到任一空格，也可直接拖曳。「設為坦克」可切換角色身分。</p>
+      <h3>2　速行風舞</h3>
+      <p>點「速行風舞」再點普通英雄，可加入或取消風舞鬥士。每位鬥士戰前施放一次。切換隊伍和行動角色可以指定先後，預覽看完後按施放。所有戰前風舞完成才開始坦克行動。</p>
+      <p>按 12 月 14 日修正說明，風舞會靠近隊友施放。依玩家觀察試算最多隊友的落點，菱形範圍以施放者為中心，含自身及三格內友方。原地也可施放。戰前沿用一般步數，同分暫取步數較少，再按格序。風舞的選格獨立於坦克策略。點「選施放格」可另選可達位置，預覽不會消耗行動。</p>
+      <p>基本移動力 4 步，先前受風舞加速才可走 6 步。施放後移動力 +2，持續 2 個自身回合，重複覆蓋暫按刷新計，不能疊至 8 步。「↑2」指剩餘回合。用行動角色選擇非坦克結算自己的回合，冷卻 1 回合後可再施放。普通施放會結算施放者本回合，戰前施放不扣回合。</p>
+      <p>這裡只推演走位。速度提升可能改變實際出手先後，請自行指定次序。未計入裝備減冷卻、召喚物及其他技能。示範陣型取自既有對戰，風舞新選格仍待實戰驗證。</p>
+      <h3>3　坦克行動</h3>
+      <p>選紅隊或藍隊，金框表示預計落點。上下左右 1 步，斜向 2 步。坦克可原地行動，或移到步數內的空格，落點 3 步內須有敵人。只計格距，不檢查途中阻擋。</p>
+      <p>綠圈為前兩項啟用策略同分，風舞則為相同覆蓋。預設先比嘲諷人數，再比步數。其餘策略可手動開啟。最後同分時由左至右逐行選擇，這個先後仍待驗證。舊版代碼保留固定 6 步，點「切換新版」可改用 4 步規則。</p>
+      <p>每次只動一個坦克，同隊依編號輪替。執行後預覽另一隊，也可改選同隊。沿用舊模型，受嘲諷的坦克須緊鄰嘲諷者，直到另一坦克覆蓋。</p>
+      <p>點開紀錄可查當次策略分數。編輯站位會清除本局狀態。復原可退回編輯前，最多回看 120 次操作。「回到開局」保留當前策略，可重跑相同陣型。</p>
+      <p class="hint">鍵盤可用方向鍵選格，Enter 編輯，Ctrl / ⌘ + Z 復原，Shift + Ctrl / ⌘ + Z 重做。策略序號可用上下鍵調整。</p>`,
+    );
+  }
+  function scrollToPanel(id) {
+    if (innerWidth <= 719)
+      $(id).scrollIntoView({ block: 'center', behavior: prefersReduced.matches ? 'instant' : 'smooth' });
+  }
 
-        function handleDragStart(e, idx) { e.dataTransfer.setData('sourceIndex', idx); e.target.style.opacity = '0.5'; }
-        function handleDragEnd(e) { e.target.style.opacity = '1'; }
-        function handleDragOver(e) { e.preventDefault(); e.currentTarget.classList.add('drag-over'); }
-        function handleDragLeave(e) { e.currentTarget.classList.remove('drag-over'); }
-        function handleDrop(e, targetIdx) {
-            e.preventDefault(); e.currentTarget.classList.remove('drag-over');
-            const sourceIdx = parseInt(e.dataTransfer.getData('sourceIndex'));
-            if (isNaN(sourceIdx) || sourceIdx === targetIdx || !gridState[targetIdx] || gridState[targetIdx].type !== null) return;
-            gridState[targetIdx] = JSON.parse(JSON.stringify(gridState[sourceIdx]));
-            gridState[sourceIdx] = createEmptyCell();
-            snapshotState = null; renderGrid();
-        }
+  $('logo').innerHTML = emblem;
+  $('land').innerHTML = landscape();
+  $('rows').innerHTML = Array.from('123456789', (x) => '<span>' + x + '</span>').join('');
+  $('cols').innerHTML = Array.from('ABCDE', (x) => '<span>' + x + '</span>').join('');
+  query('[data-icon]').forEach((el) => el.insertAdjacentHTML('afterbegin', icon(el.dataset.icon)));
+  for (let i = 0; i < 45; i++) {
+    const el = document.createElement('button');
+    el.className = 'cell';
+    el.dataset.i = i;
+    el.tabIndex = i === 0 ? 0 : -1;
+    el.onclick = () => edit(i);
+    el.onpointerdown = (e) => {
+      const unit = el.querySelector('.actor');
+      if (unit) startDrag(e, 'unit', i, unit);
+    };
+    el.onfocus = () => cells.forEach((c, j) => (c.tabIndex = i === j ? 0 : -1));
+    el.onkeydown = (e) => {
+      const step = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: 5, ArrowUp: -5 }[e.key];
+      if (!step) return;
+      e.preventDefault();
+      if (cells[i + step] && A.distance(i, i + step) === 1) cells[i + step].focus();
+    };
+    grid.appendChild(el);
+    cells.push(el);
+  }
+  query('[data-mode]').forEach((el) => {
+    const val = el.dataset.mode;
+    if (!el.dataset.icon)
+      el.insertAdjacentHTML('afterbegin', piece(val === 'blue' ? 'blue' : 'red', val === 'tank', val === 'wind' ? 3 : 0));
+    el.setAttribute('aria-pressed', val === mode);
+    el.onclick = () => setMode(val);
+  });
+  query('[data-team]').forEach(
+    (el) =>
+      (el.onclick = () => {
+        const team = el.dataset.team;
+        game = { ...game, team, focus: undefined, site: null, startTeam: game.log.length ? game.startTeam : team };
+        selected = null;
+        render();
+      }),
+  );
+  query('[data-panel]').forEach((el) => (el.onclick = () => scrollToPanel(el.dataset.panel)));
+  $('show-range').onchange = $('show-ties').onchange = refreshBoard;
+  $('rules-reset').onclick = () => change({ ...game, rules: A.defaultStrategies() });
+  $('undo').onclick = () => travel(true);
+  $('redo').onclick = () => travel(false);
+  $('restore').onclick = () => {
+    change(newMatch(game.start, game.startTeam, game.rules, game.classic));
+    toast('已回到開局，沿用當前策略。');
+  };
+  $('actor').onchange = () => {
+    game = { ...game, site: null, focus: $('actor').value === '' ? null : Number($('actor').value) };
+    selected = null;
+    render();
+  };
+  $('modernize').onclick = () => {
+    change({ ...game, classic: false });
+    toast('已切換為基本 4 步，保留目前策略。');
+  };
+  $('clear').onclick = () => replaceBoard(A.emptyState(), 'red', game.rules, false);
+  $('seed').onclick = () => replaceBoard(A.initialState(), 'red', game.rules, false);
+  $('demo').onclick = () => {
+    change(newMatch());
+    setMode('move');
+    scrollToPanel('battlefield');
+    toast('風舞示範 · 可在右側比較坦克加速前後');
+  };
+  $('act').onclick = act;
+  $('quick-act').onclick = () => $('act').click();
+  $('compare').onclick = compare;
+  $('save').onclick = save;
+  $('load').onclick = load;
+  $('help').onclick = help;
+  $('share').onclick = share;
+  $('close').onclick = () => dialog.close();
+  document.addEventListener('keydown', (e) => {
+    if (dialog.open || drag) return;
+    if (e.key === 'Escape') {
+      selected = null;
+      refreshBoard();
+    }
+    if (!e.ctrlKey && !e.metaKey) return;
+    if (['z', 'y'].includes(e.key.toLowerCase())) {
+      e.preventDefault();
+      travel(e.key.toLowerCase() === 'z' && !e.shiftKey);
+    }
+  });
+  if (location.hash) {
+    const next = decode(location.hash);
+    if (next) game = next;
+    else toast('連結中沒有有效的陣型，已開啟預設陣型。');
+  }
+  render();
+})();
 
-        function renderGrid(aoeCenterIdx = null) {
-            const container = document.getElementById('grid-container');
-            if (!container) return; container.innerHTML = '';
-            const isTest = document.getElementById('toggle-test').checked;
-            for (let i = 0; i < ROWS * COLS; i++) {
-                const r = Math.floor(i / COLS), c = i % COLS, cell = document.createElement('div');
-                cell.className = 'grid-cell'; cell.id = `cell-${i}`;
-                cell.ondragover = handleDragOver; cell.ondragleave = handleDragLeave; cell.ondrop = (e) => handleDrop(e, i);
-                if (r <= 3) cell.classList.add('red-zone'); else if (r >= 5) cell.classList.add('blue-zone'); else cell.classList.add('middle-zone');
-                const s = gridState[i] || createEmptyCell();
-                if (isTest && lastActionCandidates.includes(i) && i !== aoeCenterIdx) {
-                    const mark = document.createElement('div'); mark.className = 'candidate-mark'; cell.appendChild(mark);
-                }
-                for (let t in moveTrails) { 
-                    if (moveTrails[t] && moveTrails[t].from === i) {
-                        const g = document.createElement('div'); g.className = 'ghost-trail'; g.innerText = `S:${moveTrails[t].actionId}`; cell.appendChild(g);
-                    } 
-                }
-                if (s.type) {
-                    const char = document.createElement('div');
-                    char.className = `char-${s.type} ${s.tankId ? 'tank-mark' : ''} ${s.taunted ? 'taunted-status' : ''} flex items-center justify-center`;
-                    char.draggable = true; char.ondragstart = (e) => handleDragStart(e, i); char.ondragend = handleDragEnd;
-                    char.innerHTML = `<span class="pointer-events-none">${s.tankId ? 'T'+s.tankId : (s.isMinion ? 'M' : 'P')}</span>`;
-                    if (s.actionId) { const b = document.createElement('div'); b.className = 'action-badge'; b.innerText = s.actionId; char.appendChild(b); }
-                    if (s.taunted && s.tauntedByAction) { const b = document.createElement('div'); b.className = 'taunt-action-label'; b.innerText = s.tauntedByAction; char.appendChild(b); }
-                    cell.appendChild(char);
-                }
-                
-                // AOE 顯示也改用新的距離公式
-                if (aoeCenterIdx !== null && calcSteps(r, c, Math.floor(aoeCenterIdx/COLS), aoeCenterIdx%COLS) <= 3) {
-                    cell.classList.add('aoe-highlight');
-                }
-
-                cell.onclick = () => toggleCell(i); container.appendChild(cell);
-            }
-            updateTurnIndicators();
-            setTimeout(() => { drawTrails(); if(aoeCenterIdx !== null) drawAOE(aoeCenterIdx); else document.getElementById('aoe-overlay').innerHTML=''; }, 50);
-        }
-
-        async function moveRed() { runAI('red'); }
-        async function moveBlue() { runAI('blue'); }
-
-        async function runAI(team) {
-            saveSnapshot(); globalActionCounter++;
-            const tanks = gridState.map((s, i) => ({s, i})).filter(x => x.s && x.s.type === team && x.s.tankId).sort((a,b) => a.s.tankId - b.s.tankId);
-            if (tanks.length === 0) { log(`${team === 'red' ? '紅' : '藍'}隊沒有配置坦克。`); return; }
-            let currentTurn = nextTankTurn[team];
-            let tankToMove = tanks.find(x => x.s.tankId === currentTurn) || tanks[0];
-            currentTurn = tankToMove.s.tankId;
-            const res = await processTankAI(team, tankToMove.i, globalActionCounter);
-            if (res) { 
-                lastActionTankIdx = res.targetIdx;
-                res.tauntedList.forEach(idx => { 
-                    if (gridState[idx] && gridState[idx].type !== team) { 
-                        gridState[idx].taunted = true; 
-                        gridState[idx].tauntedByAction = globalActionCounter; 
-                        gridState[idx].tauntedByTank = { team: team, id: currentTurn };
-                    } 
-                });
-                renderGrid(lastActionTankIdx); 
-            }
-            const currentIndexInArray = tanks.findIndex(x => x.s.tankId === currentTurn);
-            nextTankTurn[team] = tanks[(currentIndexInArray + 1) % tanks.length].s.tankId;
-            updateTurnIndicators();
-        }
-
-        async function processTankAI(team, tankIdx, actionId) {
-            const eTeam = team === 'red' ? 'blue' : 'red';
-            const tankData = gridState[tankIdx];
-            const enemies = gridState.map((s, i) => (s && s.type === eTeam) ? i : -1).filter(i => i !== -1);
-            if (enemies.length === 0) return null;
-            
-            const teammates = gridState.map((s, i) => (s && s.type === team && i !== tankIdx) ? i : -1).filter(i => i !== -1);
-
-            const isTaunted = tankData.taunted;
-            let targetTaunterIdx = -1;
-            if (isTaunted && tankData.tauntedByTank) {
-                targetTaunterIdx = gridState.findIndex(s => s && s.type === tankData.tauntedByTank.team && s.tankId === tankData.tauntedByTank.id);
-            }
-
-            const sR = Math.floor(tankIdx / COLS), sC = tankIdx % COLS;
-            let candidates = [];
-            for (let i = 0; i < ROWS * COLS; i++) {
-                const tr = Math.floor(i / COLS), tc = i % COLS;
-                const dist = calcSteps(tr, tc, sR, sC); // 使用新的共用距離計算函數
-                
-                if (dist <= 6 && (!gridState[i].type || i === tankIdx)) {
-                    // 找出所有在 3 步 (AOE範圍) 內的敵人
-                    const tList = enemies.filter(e => calcSteps(Math.floor(e/COLS), e%COLS, tr, tc) <= 3);
-                    let valid = tList.length > 0;
-                    
-                    if (isTaunted && valid && targetTaunterIdx !== -1) {
-                        if (calcSteps(tr, tc, Math.floor(targetTaunterIdx/COLS), targetTaunterIdx%COLS) !== 1) valid = false;
-                    }
-                    
-                    if (valid) {
-                        let teammateDistSum = 0;
-                        teammates.forEach(tIdx => {
-                            teammateDistSum += calcSteps(tr, tc, Math.floor(tIdx/COLS), tIdx%COLS);
-                        });
-                        
-                        let enemyDistSum = 0;
-                        enemies.forEach(eIdx => {
-                            enemyDistSum += calcSteps(tr, tc, Math.floor(eIdx/COLS), eIdx%COLS);
-                        });
-                        
-                        candidates.push({ 
-                            idx: i, tauntCount: tList.length, steps: dist, tList: tList, 
-                            forward: team === 'red' ? (tr - sR) : (sR - tr), 
-                            teammateDist: teammateDistSum, enemyDist: enemyDistSum, r: tr, c: tc 
-                        });
-                    }
-                }
-            }
-            if (candidates.length === 0) { log(`T${tankData.tankId} 無法移動。`); return null; }
-            
-            const activeStrats = aiStrategies.filter(s => s.enabled);
-            candidates.sort((a, b) => {
-                for (let s of activeStrats) {
-                    if (s.id === 'count') { if (a.tauntCount !== b.tauntCount) return b.tauntCount - a.tauntCount; }
-                    if (s.id === 'steps') { if (a.steps !== b.steps) return a.steps - b.steps; }
-                    if (s.id === 'forward') { if (a.forward !== b.forward) return b.forward - a.forward; }
-                    if (s.id === 'teammates') { if (a.teammateDist !== b.teammateDist) return a.teammateDist - b.teammateDist; }
-                    if (s.id === 'enemiesDist') { if (a.enemyDist !== b.enemyDist) return b.enemyDist - a.enemyDist; } // 遠離敵人，數值越大越好
-                }
-                return 0;
-            });
-            
-            const best = candidates[0];
-            
-            // 修正：嚴格只取前兩項啟動的優先權 (優先權1 & 優先權2) 作為同分標示依據
-            const top2Strats = activeStrats.slice(0, 2);
-            lastActionCandidates = candidates.filter(c => {
-                return top2Strats.every(s => {
-                    if (s.id === 'count') return c.tauntCount === best.tauntCount;
-                    if (s.id === 'steps') return c.steps === best.steps;
-                    if (s.id === 'forward') return c.forward === best.forward;
-                    if (s.id === 'teammates') return c.teammateDist === best.teammateDist;
-                    if (s.id === 'enemiesDist') return c.enemyDist === best.enemyDist;
-                    return true;
-                });
-            }).map(c => c.idx);
-            
-            moveTrails[team] = { from: tankIdx, to: best.idx, actionId: actionId };
-            const movingData = JSON.parse(JSON.stringify(gridState[tankIdx]));
-            movingData.actionId = actionId;
-            gridState[tankIdx] = createEmptyCell();
-            gridState[best.idx] = movingData;
-            log(`T${movingData.tankId} 行動。P1:${best.tauntCount}, P2:${best.steps}, P3:${best.forward}, P4(隊):${best.teammateDist}, P5(敵):${best.enemyDist}`);
-            return { targetIdx: best.idx, tauntedList: best.tList };
-        }
-
-        function drawTrails() {
-            const svg = document.getElementById('trail-overlay'); svg.innerHTML = '';
-            const wrap = document.getElementById('grid-wrapper').getBoundingClientRect();
-            for (let t in moveTrails) {
-                const tr = moveTrails[t]; if (!tr) continue;
-                const fElem = document.getElementById(`cell-${tr.from}`), tElem = document.getElementById(`cell-${tr.to}`);
-                if(!fElem || !tElem) continue;
-                const f = fElem.getBoundingClientRect(), tRect = tElem.getBoundingClientRect();
-                const l = document.createElementNS("http://www.w3.org/2000/svg", "line");
-                l.setAttribute("x1", f.left + f.width/2 - wrap.left); l.setAttribute("y1", f.top + f.height/2 - wrap.top);
-                l.setAttribute("x2", tRect.left + tRect.width/2 - wrap.left); l.setAttribute("y2", tRect.top + tRect.height/2 - wrap.top);
-                l.setAttribute("stroke", t === 'red' ? 'rgba(239, 68, 68, 0.4)' : 'rgba(59, 130, 246, 0.4)');
-                l.setAttribute("stroke-width", "3"); l.setAttribute("stroke-dasharray", "6,4"); svg.appendChild(l);
-            }
-        }
-
-        function drawAOE(cIdx) {
-            const svg = document.getElementById('aoe-overlay'); svg.innerHTML = '';
-            const wrap = document.getElementById('grid-wrapper').getBoundingClientRect();
-            const cellElem = document.getElementById(`cell-${cIdx}`); if (!cellElem) return;
-            const r = cellElem.getBoundingClientRect(), x = r.left + r.width/2 - wrap.left, y = r.top + r.height/2 - wrap.top;
-            const sx = r.width + 4, sy = r.height + 4, rad = 3.5;
-            const d = document.createElementNS("http://www.w3.org/2000/svg", "polygon");
-            d.setAttribute("points", `${x},${y-sy*rad} ${x+sx*rad},${y} ${x},${y+sy*rad} ${x-sx*rad},${y}`);
-            d.setAttribute("class", "aoe-diamond-svg"); svg.appendChild(d);
-        }
-
-        window.onload = initGrid;
-        window.onresize = handleUIRefresh;
-    </script>
+</script>
 </body>
 </html>
