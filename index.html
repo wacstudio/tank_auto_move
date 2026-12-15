@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
     <meta name="theme-color" content="#f6f5ef" />
-    <title>坦克行動模擬器 · V39</title>
+    <title>坦克行動模擬器 · V40</title>
     <style>
 * {
   box-sizing: border-box;
@@ -17,7 +17,7 @@
   --green: #14755e;
   --red: #c73e40;
   --blue: #2661be;
-  --board-w: clamp(334px, calc((100svh - 208px) * 0.68), 474px);
+  --board-w: clamp(360px, calc((100svh - 174px) * 0.68), 540px);
   font:
     15px/1.5 'Segoe UI',
     'PingFang TC',
@@ -127,7 +127,7 @@ header {
 }
 .top,
 main {
-  width: min(1150px, 96%);
+  width: min(max(1150px, calc(696px + var(--board-w))), 96%);
   margin: auto;
 }
 .top {
@@ -559,8 +559,7 @@ dialog {
   border-radius: 50%;
   background: #26d99433;
 }
-.cell.pick,
-.cell.drop {
+.cell.pick {
   background: #fef1aacc;
   box-shadow: inset 0 0 0 3px #21755f;
 }
@@ -570,25 +569,68 @@ dialog {
 .cell.bluearea {
   background: #b3cfff9c;
 }
-.actor {
-  position: absolute;
-  inset: 1%;
-  z-index: 4;
+.cell.occupied {
   cursor: grab;
   touch-action: none;
+  -webkit-touch-callout: none;
+}
+.actor {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
   display: grid;
   place-items: center;
 }
 .actor .piece {
-  width: 98%;
-  pointer-events: none;
+  position: absolute;
+  bottom: 0;
+  width: 116%;
   filter: drop-shadow(0 .6px .45px #282036b0) drop-shadow(0 1px 0 #fffb);
 }
-.actor .heavy {
-  width: 110%;
-  max-width: 110%;
+.actor .heavy { width: 121%; }
+.cell:nth-child(-n+5) .actor .piece { width: 109%; }
+/* Let a protruding head start a gesture. During placement only grid lines count. */
+#board:not(.dragging):not(:has(.pick)) .occupied:not(.stacked) .actor::before {
+  content: '';
   position: absolute;
-  top: -10%;
+  bottom: 100%;
+  width: 56%;
+  height: 16%;
+  pointer-events: auto;
+  touch-action: none;
+  cursor: grab;
+}
+/* Leave the team bar and status of a neighbour in the row above unobstructed. */
+.stacked .actor .piece { width: 103%; }
+.actor .piece > :is(rect, path) {
+  transform-origin: center;
+  transform: scaleX(.9);
+}
+@media (hover: hover) {
+  #board:not(.dragging) .occupied:hover {
+    background-color: #fff6be;
+    box-shadow: inset 0 0 0 2px #126e57;
+  }
+}
+#board.dragging .cell { cursor: grabbing; }
+#board.dragging + #routes,
+#board.dragging :is(.reticle, .buff.prospect),
+#board.dragging .cell.in-range::before,
+#board.dragging .cell.tied::after { visibility: hidden; }
+#board.dragging .cell.source {
+  background: #fff2c370;
+  outline: 2px dashed #63513f;
+  outline-offset: -3px;
+}
+#board.dragging .cell.drop,
+#board.dragging .cell.blocked-drop {
+  background: #a2ffcc;
+  box-shadow: inset 0 0 0 3px #006552, inset 0 0 0 5px #ecfff4;
+}
+#board.dragging .cell.blocked-drop {
+  background: #ffc2a4;
+  box-shadow: inset 0 0 0 3px #ab3623;
 }
 .teamid {
   position: absolute;
@@ -1007,6 +1049,24 @@ td {
   aspect-ratio: 1;
   box-shadow: none;
 }
+.floating.actor .piece {
+  width: 100%;
+  filter: drop-shadow(0 1px 1px white) drop-shadow(0 4px 3px #122a2680);
+}
+.drag-label {
+  position: absolute;
+  bottom: calc(100% + 4px);
+  background: #075849;
+  border: 1px solid #dbffea;
+  color: white;
+  font: 700 13px/20px 'Segoe UI', 'Microsoft JhengHei', sans-serif;
+  white-space: nowrap;
+  border-radius: 7px;
+  padding: 0 8px;
+  box-shadow: 0 2px 6px #061d2650;
+}
+.lifted .drag-label { bottom: auto; top: calc(100% + 3px); }
+.invalid .drag-label { background: #963224; border-color: #ffe7ce; }
 @media (min-width: 981px) and (max-height: 820px) {
   .top {
     height: 61px;
@@ -1099,7 +1159,8 @@ td {
   }
   .center {
     order: 0;
-    width: min(96%, max(275px, calc((100svh - 352px) * 0.68)));
+    /* Keep the last row above the mobile controls, not the entire preview panel. */
+    width: min(98%, max(290px, calc((100svh - 206px) * 0.68)));
     align-self: center;
   }
   .board-header {
@@ -1285,7 +1346,7 @@ td {
   display: none;
 }
 .floating .teamid {
-  font-size: 15px;
+  font-size: 11px;
 }
 .floating .badge,
 .floating .anger,
@@ -1364,9 +1425,6 @@ td {
 @media (max-width: 719px) and (max-height: 745px) {
   .top {
     height: 52px;
-  }
-  .center {
-    width: min(97%, max(247px, calc((100svh - 303px) * 0.68)));
   }
   main {
     padding-top: 8px;
@@ -1551,8 +1609,7 @@ td {
   #actor-row, #modernize { margin: 0; }
   #sim-panel { scroll-margin-bottom: 72px; }
   #sim-panel .heading { margin-bottom: 0; }
-  .center { width: min(96%, max(260px, calc((100svh - 410px) * .68))); }
-  .cell .actor .buff { top: -7%; left: -10%; padding-inline: 2px; }
+  .cell .actor .buff { top: -3%; left: -5%; padding-inline: 2px; }
   .teamid { font-size: max(9px, 2.6cqw); padding-inline: 3px; }
   .mobile-dock:not([hidden]) { bottom: max(5px, env(safe-area-inset-bottom)); }
   #summary { grid-row: auto; }
@@ -1569,15 +1626,15 @@ td {
   #actor-row, #modernize { margin-top: 0; }
   #summary { grid-row: auto; }
 }
-@media (max-width: 719px) and (max-height: 780px) {
+@media (max-width: 719px) {
   #quick-act { display: flex; background: #ffe393; color: #273e32; }
   .mobile-dock button { gap: 3px; font-size: 13px; }
   .mobile-dock button .icon { width: 14px; }
-  .legend { width: 116%; margin-left: -8%; gap: 9px; white-space: nowrap; }
+  #battlefield { scroll-margin-bottom: 54px; }
+  .legend { gap: 9px; white-space: nowrap; }
   .legend span { gap: 4px; }
 }
 @media (max-width:719px) and (max-height: 740px) {
-  .center { width: min(96%, max(232px, calc((100svh - 352px) * .68))); }
   .board-header .row { gap: 3px; }
   .board-header .square { width: 30px; }
   .board-header #restore { padding-inline: 5px; }
@@ -1760,7 +1817,7 @@ td {
   .board-header .step b { font-size: 16px; }
 }
 @media (max-width: 719px) {
-  .board-header { min-width: min(89vw, 273px); margin-left: 50%; transform: translateX(-50%); width: 100%; }
+  .center { min-width: min(94vw, 300px); }
 }
 
 </style>
@@ -1777,7 +1834,7 @@ td {
         <div class="brand row">
           <span id="logo"></span>
           <h1>坦克行動模擬器</h1>
-          <span class="version">V39</span>
+          <span class="version">V40</span>
         </div>
         <nav class="row">
           <button id="load" data-icon="folder" title="我的陣型" aria-label="我的陣型">我的陣型</button>
@@ -2673,7 +2730,7 @@ td {
   const other = (t) => (t === 'red' ? 'blue' : 'red');
   const coord = (i) => 'ABCDE'[i % 5] + (1 + Math.floor(i / 5));
   const msg = {
-    move: '拖曳角色，或先點角色再點空格。',
+    move: '按住角色所在格拖曳，或先點角色再點空格。',
     tank: '點擊角色切換坦克或英雄。坦克不能兼任風舞。',
     wind: '點選普通英雄加入或取消戰前風舞。',
     pet: '點角色裝上或移除虹寵。每人可擋一次嘲諷。',
@@ -3100,6 +3157,10 @@ td {
       const u = game.state.grid[i],
         col = i % 5;
       const classes = ['cell'];
+      if (u.type) {
+        classes.push('occupied');
+        if (game.state.grid[i - 5]?.type) classes.push('stacked');
+      }
       if (Math.floor(i / 5) === 4) classes.push('water');
       if (i === selected) classes.push('pick');
       if (mode === 'red' && i < 20) classes.push('redarea');
@@ -3218,6 +3279,7 @@ td {
     $('records').scrollTop = 0;
   }
   function render(record) {
+    if (drag) endDrag(null, true);
     stopCast?.();
     $('cast-status').textContent = '';
     const cast = record && !prefersReduced.matches && Element.prototype.animate
@@ -3247,7 +3309,8 @@ td {
   // Pointer capture keeps touch and mouse gestures together even outside a cell.
   function startDrag(e, kind, i, el) {
     if (e.button !== 0 || drag || !e.isPrimary) return;
-    drag = { kind, i, el, x: e.clientX, y: e.clientY, id: e.pointerId, over: null, ghost: null };
+    drag = { kind, i, el, x: e.clientX, y: e.clientY, id: e.pointerId,
+      touch: e.pointerType === 'touch', over: null, ghost: null };
     e.currentTarget.setPointerCapture(e.pointerId);
   }
   // Keep a completed piece drag from swallowing the next tap on touch screens.
@@ -3255,53 +3318,98 @@ td {
     area.addEventListener(
       'touchmove',
       (e) => {
-        if (drag && e.cancelable && e.target.closest('.actor,.grip')) e.preventDefault();
+        if (drag && e.cancelable && e.target.closest('.occupied,.grip')) e.preventDefault();
       },
       { passive: false },
     );
-  document.addEventListener('pointermove', (e) => {
-    if (!drag || drag.id !== e.pointerId) return;
-    const d = drag,
-      rule = d.kind === 'rule';
-    if (!d.ghost) {
-      if (Math.hypot(e.clientX - d.x, e.clientY - d.y) < 7) return;
-      d.ghost = d.el.cloneNode(true);
-      d.ghost.classList.add('floating');
-      d.ghost.setAttribute('aria-hidden', 'true');
-      const width = d.el.getBoundingClientRect().width;
-      d.ghost.style.width = width + 'px';
-      if (!rule) d.ghost.style.containerType = 'inline-size';
-      document.body.appendChild(d.ghost);
-      d.el.style.opacity = '.4';
+  function lift(d) {
+    const unit = d.kind === 'unit';
+    if (unit) {
+      // A wind/cast preview may have replaced the actor since pointerdown.
+      if (stopCast) refreshBoard();
+      d.el = cells[d.i].querySelector('.actor');
+      grid.classList.add('dragging');
+      cells[d.i].classList.add('source');
     }
-    d.ghost.style.left = e.clientX + 'px';
-    d.ghost.style.top = e.clientY + 'px';
-    d.over?.classList.remove('drop', 'over');
-    d.over = document
-      .elementFromPoint(e.clientX, e.clientY)
-      ?.closest(rule ? '#priorities .rule' : '#board .cell');
-    if (!rule && d.over && game.state.grid[+d.over.dataset.i].type) d.over = null;
-    d.over?.classList.add(rule ? 'over' : 'drop');
-  });
+    d.ghost = d.el.cloneNode(true);
+    d.ghost.classList.add('floating');
+    d.ghost.setAttribute('aria-hidden', 'true');
+    const width = d.el.getBoundingClientRect().width;
+    d.size = unit ? Math.max(d.touch ? 64 : 54, width * 1.12) : width;
+    d.ghost.style.width = d.size + 'px';
+    if (unit) {
+      d.ghost.style.left = d.ghost.style.top = '0';
+      d.tag = document.createElement('span');
+      d.tag.className = 'drag-label';
+      d.ghost.append(d.tag);
+      d.ghost.classList.toggle('lifted', d.touch);
+    }
+    document.body.appendChild(d.ghost);
+    d.el.style.opacity = '.32';
+  }
+  function clearTarget(d) {
+    d.over?.classList.remove('drop', 'blocked-drop', 'over');
+  }
+  function moveDrag(e) {
+    if (!drag || drag.id !== e.pointerId) return;
+    const d = drag, rule = d.kind === 'rule';
+    if (!d.ghost) {
+      const threshold = rule ? 7 : d.touch ? 8 : 4;
+      if (Math.hypot(e.clientX - d.x, e.clientY - d.y) < threshold) return;
+      lift(d);
+    }
+    // The drawing follows the pointer, but the actual pointer always chooses the cell.
+    const x = e.clientX, y = e.clientY;
+    const over = document.elementFromPoint(x, y)?.closest(rule ? '#priorities .rule' : '#board .cell') ?? null;
+    const half = d.size / 2;
+    if (rule) {
+      d.ghost.style.left = x + 'px';
+      d.ghost.style.top = y + 'px';
+    } else {
+      const left = Math.max(half + 12, Math.min(innerWidth - half - 12, x));
+      const top = d.touch ? Math.max(half + 4, y - half - 52) : y;
+      d.ghost.style.transform = 'translate3d(' + (left - half) + 'px,' + (top - half) + 'px,0)';
+    }
+    if (d.over === over && (rule || d.tag.textContent)) return;
+    clearTarget(d);
+    d.over = over;
+    if (rule) {
+      over?.classList.add('over');
+      return;
+    }
+    const to = over ? Number(over.dataset.i) : null;
+    const blocked = to !== null && to !== d.i && !!game.state.grid[to].type;
+    d.ghost.classList.toggle('invalid', blocked || !over);
+    if (to !== null && to !== d.i) over.classList.add(blocked ? 'blocked-drop' : 'drop');
+    d.tag.textContent = !over ? '放開取消' : blocked ? coord(to) + ' 已有人' :
+      to === d.i ? coord(d.i) + ' 原位' : coord(d.i) + ' → ' + coord(to);
+  }
+  document.addEventListener('pointermove', moveDrag);
   function endDrag(e, cancel) {
     if (!drag || (e && e.pointerId !== drag.id)) return;
     const d = drag;
+    // Fast releases may cross the last cell boundary after the final pointermove.
+    if (!cancel && d.kind === 'unit') moveDrag(e);
     drag = null;
-    if (!d.ghost) return;
-    d.ghost.remove();
+    if (!d.ghost && !cancel) return;
+    d.ghost?.remove();
     d.el.style.opacity = '';
+    clearTarget(d);
+    if (d.kind === 'unit') {
+      grid.classList.remove('dragging');
+      cells[d.i].classList.remove('source');
+    }
     const stop = (ev) => {
-      if (ev.pointerId !== undefined && ev.pointerId !== d.id) return;
+      if (ev.detail === 0 || (ev.pointerId !== undefined && ev.pointerId !== d.id)) return;
       ev.preventDefault();
       ev.stopImmediatePropagation();
     };
     document.addEventListener('click', stop, { capture: true, once: true });
     const off = () => document.removeEventListener('click', stop, true);
     document.addEventListener('pointerdown', off, { capture: true, once: true });
-    setTimeout(off, 350);
-    if (!d.over) return;
-    d.over.classList.remove('over', 'drop');
-    if (cancel) return;
+    // Escape can precede the actual pointer release by any amount of time.
+    if (!cancel) setTimeout(off, 350);
+    if (cancel || !d.over) return;
     if (d.kind === 'rule') {
       reorder(d.i, +d.over.dataset.pos);
       return;
@@ -3311,6 +3419,12 @@ td {
   }
   document.addEventListener('pointerup', (e) => endDrag(e, false));
   document.addEventListener('pointercancel', (e) => endDrag(e, true));
+  document.addEventListener('lostpointercapture', (e) => {
+    if (e.target.closest?.('.cell,.grip')) endDrag(e, true);
+  });
+  grid.addEventListener('contextmenu', (e) => {
+    if (drag?.touch && drag.kind === 'unit') e.preventDefault();
+  });
   window.addEventListener('blur', () => endDrag(null, true));
 
   function show(title, html, wide = false) {
@@ -3530,6 +3644,7 @@ td {
       <p>選紅隊或藍隊，金框表示預計落點。上下左右 1 步，斜向 2 步。坦克可原地行動，或移到步數內的空格，落點 3 步內須有敵人。只計格距，不檢查途中阻擋。</p>
       <p>坦克的綠圈表示前兩項啟用策略同分。預設先比嘲諷人數，再比步數。其餘策略可手動開啟。最後同分時由左至右逐行選擇，這個先後仍待驗證。舊版代碼保留固定 6 步，點「切換新版」可改用 4 步規則。</p>
       <p>每次只動一個坦克，同隊依編號輪替。執行後預覽另一隊，也可改選同隊。沿用舊模型，受嘲諷的坦克須緊鄰嘲諷者，直到另一坦克覆蓋。</p>
+      <p>按住有角色的整格即可拖曳，手機以指尖所在格為準。綠框可放置，紅框代表已有角色。放回原格、移出棋盤或按 Esc 取消。也可用「移動」先選角色再點空格。</p>
       <p>點開紀錄可查當次策略分數。編輯站位會清除本局狀態。復原可退回編輯前，最多回看 120 次操作。</p>
       <p>「回到開局」讓本局陣型重新開始，保留目前策略。「重置」還原首次開啟時的風舞示範、預設策略與顯示設定，並移除網址中的陣型碼。已儲存的陣型會保留，按「復原」可返回重置前。</p>
       <p class="hint">鍵盤可用方向鍵選格，Enter 編輯，Ctrl / ⌘ + Z 復原，Shift + Ctrl / ⌘ + Z 重做。策略序號可用上下鍵調整。</p>`,
@@ -3627,6 +3742,10 @@ td {
   $('share').onclick = share;
   $('close').onclick = () => dialog.close();
   document.addEventListener('keydown', (e) => {
+    if (drag && e.key === 'Escape') {
+      endDrag(null, true);
+      return;
+    }
     if (dialog.open || drag) return;
     if (e.key === 'Escape') {
       selected = null;
